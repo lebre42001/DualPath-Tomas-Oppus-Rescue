@@ -8,11 +8,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\RunsTextAnalysisQueue;
 use Tests\TestCase;
 
 class ApiMobileFlowTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, RunsTextAnalysisQueue;
 
     protected function setUp(): void
     {
@@ -433,6 +434,15 @@ class ApiMobileFlowTest extends TestCase
 
         $report = IncidentReport::query()->latest('id')->firstOrFail();
 
+        // Acknowledging the report does not wait for its advisory model result.
+        $this->assertSame('pending', $report->ai_status);
+        $this->assertNull($report->severity);
+        $this->assertNull($report->ai_processed_at);
+        $this->assertDatabaseCount('jobs', 1);
+        Http::assertNothingSent();
+        $this->runTextAnalysisQueue();
+        $report->refresh();
+
         $this->assertSame('Critical', $report->severity);
         $this->assertSame('Awaiting responder', $report->severity_display);
         $this->assertSame('Critical', $report->ai_suggested_severity);
@@ -702,6 +712,13 @@ class ApiMobileFlowTest extends TestCase
 
         $report = IncidentReport::query()->latest('id')->firstOrFail();
 
+        $this->assertSame('pending', $report->ai_status);
+        $this->assertNull($report->ai_processed_at);
+        $this->assertDatabaseCount('jobs', 1);
+        Http::assertNothingSent();
+        $this->runTextAnalysisQueue();
+        $report->refresh();
+
         $this->assertNull($report->severity);
         $this->assertNull($report->operational_severity);
         $this->assertSame('Needs review', $report->severity_display);
@@ -715,7 +732,7 @@ class ApiMobileFlowTest extends TestCase
         $this->assertStringContainsString('Severity is unassessed; responder review required.', $report->ai_summary);
         Storage::assertExists($report->evidence_path);
         Storage::assertExists($report->reporter_selfie_path);
-        Http::assertSentCount(1);
+        Http::assertSentCount(3);
         Http::assertSent(fn ($request) => $request->url() === 'http://text-ai.test/predict/text'
             && $request->data() === ['description' => 'Vehicle crash with bleeding and multiple injuries.', 'incident_type' => 'road_accident']);
     }

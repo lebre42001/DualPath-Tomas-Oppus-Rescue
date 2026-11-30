@@ -62,6 +62,12 @@ $serviceDefinitions = @(
     ProcessName = 'php.exe'
   },
   @{
+    Name = 'laravel-ai-queue'
+    Port = 0
+    CommandFragments = @((Join-Path $root 'web_system\artisan'), 'queue:work database --queue=ai-text --sleep=2')
+    ProcessName = 'php.exe'
+  },
+  @{
     Name = 'reverb'
     Port = 8080
     CommandFragments = @('reverb:start', '--host=0.0.0.0', '--port=8080')
@@ -272,3 +278,4 @@ Write-Host 'Text AI Lab: http://127.0.0.1:8000/admin/text-ai-test (admin login r
 if ($textLabHealthUri) { Write-Host 'Lab API    : http://127.0.0.1:8101/ready/text' }
 Write-Host ''
 Write-Host "Runtime files: $runtimeDir"
+Write-Host 'Text AI queue: database / ai-text; running means the worker process is present, not that all jobs succeeded.'

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\IncidentFeedUpdated;
-use App\Jobs\AnalyzeLoraDescription;
+use App\Jobs\AnalyzeIncidentDescription;
 use App\Models\IncidentReport;
 use App\Models\IncidentReportAudit;
 use App\Models\User;
@@ -33,7 +33,7 @@ class LoRaReportDeletionTest extends TestCase
             'services.routing.enabled' => false,
         ]);
         Event::fake([IncidentFeedUpdated::class]);
-        Bus::fake([AnalyzeLoraDescription::class]);
+        Bus::fake([AnalyzeIncidentDescription::class]);
     }
 
     public function test_admin_deletes_only_the_selected_lora_report_and_retains_its_audit(): void
@@ -99,7 +99,7 @@ class LoRaReportDeletionTest extends TestCase
         $this->actingAs($this->admin())->delete(route('reports.destroy', $report), ['return_to' => 'lora-reports'])
             ->assertRedirect(route('lora-reports.index'));
         Event::fake([IncidentFeedUpdated::class]);
-        Bus::fake([AnalyzeLoraDescription::class]);
+        Bus::fake([AnalyzeIncidentDescription::class]);
 
         foreach (range(1, 3) as $_) {
             $this->postJson('/api/v1/lora/alerts', $this->payload(), $this->headers())
@@ -113,7 +113,7 @@ class LoRaReportDeletionTest extends TestCase
         $this->getJson('/api/v1/lora/acks/pending?gatewayId=NODE_1&senderId=NODE_2&msgId=NODE_2-42', $this->headers())
             ->assertOk()->assertJsonPath('pending', false);
         Event::assertNotDispatched(IncidentFeedUpdated::class);
-        Bus::assertNotDispatched(AnalyzeLoraDescription::class);
+        Bus::assertNotDispatched(AnalyzeIncidentDescription::class);
 
         $this->postJson('/api/v1/lora/alerts', $this->payload('NODE_2-43'), $this->headers())
             ->assertCreated()->assertJsonPath('duplicate', false)->assertJsonPath('data.lora_sequence', 'NODE_2-43');

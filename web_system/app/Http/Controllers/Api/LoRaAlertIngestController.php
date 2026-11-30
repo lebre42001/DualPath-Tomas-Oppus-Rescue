@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\AnalyzeLoraDescription;
 use App\Models\IncidentReport;
 use App\Models\LoraNodeState;
 use App\Services\AiTextSeverityClient;
+use App\Services\IncidentTextAnalysisQueue;
 use App\Support\IncidentFeedBroadcaster;
 use App\Support\IncidentReportIngestor;
 use App\Support\LoraNodeRegistry;
@@ -111,15 +111,12 @@ class LoRaAlertIngestController extends Controller
         $report = isset($result['created_report_id']) ? IncidentReport::query()->find($result['created_report_id']) : null;
         if ($report) {
             IncidentFeedBroadcaster::dispatch($report, 'created');
-            if ($result['analyze_description']) {
-                AnalyzeLoraDescription::dispatchAfterResponse($report->id);
-            }
         }
 
         return $result['response'];
     }
 
-    /** @return array{response: JsonResponse, created_report_id?: int, analyze_description?: bool} */
+    /** @return array{response: JsonResponse, created_report_id?: int} */
     private function ingestAlert(IncidentReportIngestor $ingestor, array $validated, array $node, string $senderId, string $sequence, string $reporterName, string $gatewayId, string $ingestKey): array
     {
         if ($existing = $ingestor->existing($ingestKey)) {
@@ -140,17 +137,10 @@ class LoRaAlertIngestController extends Controller
         $locationText = $this->locationText($latitude, $longitude, $senderId, $nodeName, $locationLabel, $gatewayId);
         $description = $this->descriptionFor($validated, $senderId, $sequence, $gatewayId);
         // Firmware severity is a transport default, not an admin assessment.
-        // Initialize without a remote request, then analyze after the gateway
-        // response has been sent (its HTTP timeout is shorter than the AI's).
+        // Initialize without a remote request; queue insertion is part of the
+        // receipt transaction, so inference never occupies the gateway request.
         $textClient = app(AiTextSeverityClient::class);
-        $analysis = $textClient->analyzeForReport('', null, $validated['incident_type'] ?? null);
-        $analyzeDescription = ! IncidentReport::manualOnlyMode() && $textClient->enabled()
-            && filled($validated['description'] ?? null);
-        if ($analyzeDescription) {
-            $analysis['severity'] = null;
-            $analysis['status'] = 'pending';
-            $analysis['summary'] = 'Description analysis is pending. Admin review is required.';
-        }
+        $analysis = $textClient->initialForReport((string) ($validated['description'] ?? ''), $validated['incident_type'] ?? null);
 
         $result = $ingestor->persist($ingestKey, [
             'report_code' => 'LORA-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4)),
@@ -225,6 +215,8 @@ class LoRaAlertIngestController extends Controller
 
         $this->recordNodeSeen($senderId, $gatewayId, $validated, 'SOS');
 
+        app(IncidentTextAnalysisQueue::class)->enqueue($report);
+
         return [
             'response' => response()->json([
                 'message' => 'LoRa alert ingested successfully.',
@@ -232,7 +224,6 @@ class LoRaAlertIngestController extends Controller
                 'data' => $this->reportPayload($report),
             ], 201),
             'created_report_id' => $report->id,
-            'analyze_description' => $analyzeDescription,
         ];
     }
 

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\IncidentFeedUpdated;
-use App\Jobs\AnalyzeLoraDescription;
+use App\Jobs\AnalyzeIncidentDescription;
 use App\Models\IncidentReport;
 use App\Models\User;
 use App\Services\AiTextSeverityClient;
@@ -12,11 +12,13 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\RunsTextAnalysisQueue;
 use Tests\TestCase;
 
 class LoRaTextAnalysisTest extends TestCase
 {
     use RefreshDatabase;
+    use RunsTextAnalysisQueue;
 
     protected function setUp(): void
     {
@@ -33,16 +35,16 @@ class LoRaTextAnalysisTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    public function test_gateway_receipt_is_saved_and_analysis_is_deferred_until_after_response(): void
+    public function test_gateway_receipt_is_saved_and_analysis_is_queued_without_model_requests(): void
     {
-        Bus::fake([AnalyzeLoraDescription::class]);
+        Bus::fake([AnalyzeIncidentDescription::class]);
         $this->ingest()->assertCreated()->assertJsonPath('data.severity', null);
         $report = IncidentReport::query()->sole();
         $this->assertSame('pending', $report->ai_status);
         $this->assertTrue($report->ai_review_required);
         $this->assertNull($report->operational_severity);
-        Bus::assertDispatchedAfterResponse(AnalyzeLoraDescription::class,
-            fn ($job) => $job->reportId === $report->id);
+        Bus::assertDispatched(AnalyzeIncidentDescription::class,
+            fn ($job) => $job->reportId === $report->id && $job->connection === 'database' && $job->queue === 'ai-text');
         Http::assertNothingSent();
     }
 
@@ -232,9 +234,12 @@ class LoRaTextAnalysisTest extends TestCase
 
     private function ingest(array $overrides = [])
     {
-        return $this->postJson('/api/v1/lora/alerts', array_replace($this->payload(), $overrides), [
+        $response = $this->postJson('/api/v1/lora/alerts', array_replace($this->payload(), $overrides), [
             'X-STITCH-LORA-TOKEN' => 'test-lora-token',
         ]);
+        $this->runTextAnalysisQueue();
+
+        return $response;
     }
 
     private function payload(): array

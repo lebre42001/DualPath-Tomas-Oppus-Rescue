@@ -15,9 +15,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
+use Tests\Concerns\RunsTextAnalysisQueue;
 
 class TextSeverityIntegrationTest extends TestCase
 {
+    use RunsTextAnalysisQueue;
     public static function selectedIncidentTypes(): array
     {
         return array_map(fn ($key, $label) => [$key, $label], array_keys(\App\Support\IncidentCategory::LABELS), array_values(\App\Support\IncidentCategory::LABELS));
@@ -36,6 +38,7 @@ class TextSeverityIntegrationTest extends TestCase
         ]) + ['evidence' => UploadedFile::fake()->image('scene.jpg', 640, 480),
               ...$this->verifiedSelfie(UploadedFile::fake()->image('selfie.jpg', 640, 480), $civilian)];
         $this->actingAs($civilian)->post(route('reports.store'), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $this->runTextAnalysisQueue();
         $report = IncidentReport::query()->sole();
         $this->assertSame($label, $report->incident_type);
         $this->assertSame('text_model_experimental', $report->ai_source);
@@ -56,6 +59,7 @@ class TextSeverityIntegrationTest extends TestCase
                ...$this->verifiedSelfie(UploadedFile::fake()->image('selfie.jpg', 640, 480), $civilian)];
         $this->withHeaders(['Authorization' => 'Bearer category-flow-fixture', 'Accept' => 'application/json'])
             ->post('/api/v1/reports', $input)->assertCreated();
+        $this->runTextAnalysisQueue();
         $report = IncidentReport::query()->sole();
         $this->assertSame($label, $report->incident_type);
         $this->assertNull($report->operational_severity);
@@ -273,6 +277,10 @@ class TextSeverityIntegrationTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $report = IncidentReport::query()->sole();
+        $this->assertSame('pending', $report->ai_status);
+        Http::assertNothingSent();
+        $this->runTextAnalysisQueue();
+        $report->refresh();
         $this->assertSame('Critical', $report->severity);
         $this->assertSame('Awaiting responder', $report->severity_display);
         $this->assertSame('Critical', $report->ai_suggested_severity);
@@ -330,6 +338,7 @@ class TextSeverityIntegrationTest extends TestCase
             'evidence' => UploadedFile::fake()->image('road-scene.jpg', 640, 480),
             ...$this->verifiedSelfie(UploadedFile::fake()->image('verification-selfie.jpg', 640, 480), $civilian),
         ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->runTextAnalysisQueue();
         $report = IncidentReport::query()->sole();
         $this->assertSame('text_rule_advisory', $report->ai_source);
         $this->assertSame('Critical', $report->ai_suggested_severity);
@@ -541,6 +550,7 @@ class TextSeverityIntegrationTest extends TestCase
             ])->assertSessionHasNoErrors()->assertRedirect();
         }
 
+        $this->runTextAnalysisQueue();
         $reports = IncidentReport::query()->get();
         $this->assertCount(2, $reports);
         $this->assertSame(['text_model', 'text_model'], $reports->pluck('ai_source')->all());

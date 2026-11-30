@@ -16,7 +16,10 @@ class DescriptionSeverityDashboardTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config(['services.routing.enabled' => false]);
+        // This fixture verifies historical suggestion suppression in MANUAL_ONLY,
+        // independently of the developer's active local deployment mode.
+        config(['services.routing.enabled' => false, 'services.ai_text.mode' => 'MANUAL_ONLY',
+            'services.ai_text.enabled' => false]);
         Http::preventStrayRequests();
     }
 

@@ -85,6 +85,7 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
 
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+        Route::get('/processing-status', \App\Http\Controllers\Web\AdminProcessingStatusController::class)->middleware('throttle:30,1')->name('processing-status');
         Route::get('/notification-updates', [\App\Http\Controllers\Web\AdminUpdatesController::class, 'feed'])->middleware('throttle:30,1')->name('notification-updates');
         Route::post('/app-events', [\App\Http\Controllers\Web\AdminUpdatesController::class, 'event'])->middleware('throttle:120,1')->name('app-events');
         Route::get('/system-log', [\App\Http\Controllers\Web\AdminSystemLogController::class, 'index'])->name('system-log');

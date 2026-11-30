@@ -3,6 +3,7 @@ import { captureLiveness, applyLiveness, clearLiveness, hasLiveness } from './fa
 import { watchFaceGuide, showVerifiedFace } from './face-guide';
 import { createReportLocationAccess } from './report-location-access.js';
 import { initializeReportCameraPermission } from './report-camera-permission.js';
+import { createScenePhotoPreparer } from './scene-photo.js';
 const createPreviewUrl = (file) => {
     if (!(file instanceof File)) {
         return null;
@@ -105,6 +106,7 @@ onDomReady( () => {
     let gpsLocked = false;
     let gpsRequestPending = false;
     let allowVerifiedGpsSubmit = false;
+    let evidencePhotoPending = false;
 
     if (!(form instanceof HTMLFormElement)) {
         return;
@@ -440,10 +442,10 @@ onDomReady( () => {
         const locationReady = hasRequiredLocation();
         const descriptionReady = hasRequiredDescription();
         const selfieReady = hasRequiredSelfie();
-        const readyForSelfieGate = photoReady && gpsReady && locationReady && descriptionReady;
+        const readyForSelfieGate = photoReady && gpsReady && locationReady && descriptionReady && !evidencePhotoPending;
         const allReady = readyForSelfieGate && selfieReady;
 
-        setBadgeState(photoRequirement, photoReady ? 'green' : 'red', photoReady ? 'Ready' : 'Still required');
+        setBadgeState(photoRequirement, evidencePhotoPending ? 'blue' : photoReady ? 'green' : 'red', evidencePhotoPending ? 'Preparing photo' : photoReady ? 'Ready' : 'Still required');
         setBadgeState(selfieRequirement, selfieReady ? 'green' : 'blue', selfieReady ? 'Ready' : 'Opens on send');
         setBadgeState(gpsRequirement, gpsReady ? 'green' : 'red', gpsReady ? 'Ready' : 'Still required');
         setBadgeState(descriptionRequirement, descriptionReady ? 'green' : 'red', descriptionReady ? 'Ready' : 'Still required');
@@ -456,13 +458,15 @@ onDomReady( () => {
         }
 
         if (submitStatus) {
-            submitStatus.textContent = allReady
-                ? 'Verification selfie is ready. Sending can continue.'
-                : readyForSelfieGate
-                    ? 'Tap Send Report to open selfie verification before final submit.'
-                    : !locationReady
-                        ? 'Enter a barangay, road, or nearby landmark. GPS is also required.'
-                        : 'Add a scene photo, lock GPS, and enter a short description to continue.';
+            submitStatus.textContent = evidencePhotoPending
+                ? 'Preparing the scene photo for a faster upload...'
+                : allReady
+                    ? 'Verification selfie is ready. Sending can continue.'
+                    : readyForSelfieGate
+                        ? 'Tap Send Report to open selfie verification before final submit.'
+                        : !locationReady
+                            ? 'Enter a barangay, road, or nearby landmark. GPS is also required.'
+                            : 'Add a scene photo, lock GPS, and enter a short description to continue.';
         }
 
         return readyForSelfieGate;
@@ -730,6 +734,7 @@ onDomReady( () => {
     };
 
     const updateEvidencePreview = (file) => {
+        evidenceInspectionToken += 1;
         revokePreviewUrl(evidencePreviewUrl);
         evidencePreviewUrl = null;
 
@@ -808,6 +813,23 @@ onDomReady( () => {
         void inspectEvidenceFile(file);
         updateCivilianReadiness();
     };
+
+    const scenePhotoPreparer = createScenePhotoPreparer({
+        onBusy: (busy) => {
+            evidencePhotoPending = busy;
+            if (busy) {
+                updateEvidencePreview(null);
+                const source = getActiveEvidenceSource();
+                const card = source === 'capture' ? photoActionCard : uploadActionCard;
+                const badge = source === 'capture' ? evidenceBadge : uploadBadge;
+                setCaptureActionState(card, 'working');
+                setBadgeState(badge, 'blue', 'Preparing photo');
+                if (evidencePreviewName) evidencePreviewName.textContent = 'Preparing scene photo...';
+            }
+            updateCivilianReadiness();
+        },
+        onReady: updateEvidencePreview,
+    });
 
     const updateSelfiePreview = (file) => {
         revokePreviewUrl(selfiePreviewUrl);
@@ -949,7 +971,7 @@ onDomReady( () => {
 
     photoCaptureInput?.addEventListener('change', () => {
         clearInputFile(evidenceInput);
-        updateEvidencePreview(getActiveEvidenceFile());
+        void scenePhotoPreparer.select(photoCaptureInput);
     });
 
     selfieCaptureInput?.addEventListener('change', () => {
@@ -964,7 +986,7 @@ onDomReady( () => {
 
     evidenceInput?.addEventListener('change', () => {
         clearInputFile(photoCaptureInput);
-        updateEvidencePreview(getActiveEvidenceFile());
+        void scenePhotoPreparer.select(evidenceInput);
     });
 
     selfieInput?.addEventListener('change', () => {
@@ -977,7 +999,7 @@ onDomReady( () => {
         }
     });
 
-    updateEvidencePreview(getActiveEvidenceFile());
+    void scenePhotoPreparer.select(photoCaptureInput?.files?.[0] ? photoCaptureInput : evidenceInput);
     updateSelfiePreview(getActiveSelfieFile());
 
     updateGpsActionCard();
@@ -990,6 +1012,11 @@ onDomReady( () => {
     });
 
     form.addEventListener('submit', (event) => {
+        if (evidencePhotoPending) {
+            event.preventDefault();
+            if (submitStatus) submitStatus.textContent = 'Preparing the scene photo for a faster upload. Please wait a moment, then send.';
+            return;
+        }
         if (!isCivilian) {
             return;
         }
@@ -1053,11 +1080,21 @@ onDomReady( () => {
     });
     form.addEventListener('stitch:report-delivery-failed', () => updateCivilianReadiness());
     window.addEventListener('pagehide', () => {
+        scenePhotoPreparer.cancel();
         livenessController?.abort();
         clearLiveness(form);
         pendingSubmitAfterSelfie = false;
         stopSelfieCamera();
         hideSelfieCameraModal();
+        revokePreviewUrl(evidencePreviewUrl);
+        revokePreviewUrl(selfiePreviewUrl);
+        evidencePreviewUrl = selfiePreviewUrl = null;
+    });
+
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        void scenePhotoPreparer.select(photoCaptureInput?.files?.[0] ? photoCaptureInput : evidenceInput);
+        updateSelfiePreview(getActiveSelfieFile());
     });
 
     window.addEventListener('beforeunload', () => {

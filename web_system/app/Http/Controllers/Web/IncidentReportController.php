@@ -7,6 +7,7 @@ use App\Models\IncidentReport;
 use App\Models\User;
 use App\Services\AiTextSeverityClient;
 use App\Services\FaceLivenessProof;
+use App\Services\IncidentTextAnalysisQueue;
 use App\Services\IncidentReportFilterQuery;
 use App\Services\RouteNavigationClient;
 use App\Support\AiSeverityMapper;
@@ -260,9 +261,12 @@ class IncidentReportController extends Controller
 
         $preferredSeverity = $isCivilian ? null : ($validated['severity'] ?? null);
         $incidentType = $isCivilian ? IncidentCategory::label($validated['incident_type']) : ($validated['incident_type'] ?? 'General Emergency');
-        // The description and selected incident category are the AI inputs. Disabled or unavailable
-        // text inference leaves the report unassessed for responder review.
-        $analysis = app(AiTextSeverityClient::class)->analyzeForReport($descriptionForStorage, $preferredSeverity, $incidentType);
+        // Receive civilian emergencies before advisory inference. Face checks above
+        // stay synchronous and mandatory; admin-assigned severity stays unchanged.
+        $textClient = app(AiTextSeverityClient::class);
+        $analysis = $isCivilian
+            ? $textClient->initialForReport($descriptionForStorage, $incidentType)
+            : $textClient->analyzeForReport($descriptionForStorage, $preferredSeverity, $incidentType);
         $severity = $analysis['severity'];
         $transmissionType = $isCivilian
             ? 'online'
@@ -347,7 +351,7 @@ class IncidentReportController extends Controller
                 'ai_model_version' => $analysis['model_version'],
                 'ai_review_required' => $analysis['review_required'],
                 'ai_probabilities' => $analysis['probabilities'],
-                'ai_processed_at' => $analysis['source'] === 'manual_only' ? null : now(),
+                'ai_processed_at' => $analysis['source'] === 'manual_only' || $analysis['status'] === 'pending' ? null : now(),
                 'ai_error_message' => null,
                 'photo_relevance_label' => $analysis['photo_relevance_label'] ?? null,
                 'photo_relevance_confidence' => $analysis['photo_relevance_confidence'] ?? null,
@@ -362,7 +366,14 @@ class IncidentReportController extends Controller
                 'transmitted_at' => now(),
                 'status_updated_at' => now(),
             ];
-            $persist = fn (): array => $ingestor->persist($ingestKey, $attributes);
+            $persist = function () use ($ingestor, $ingestKey, $attributes, $isCivilian): array {
+                $result = $ingestor->persist($ingestKey, $attributes);
+                if ($isCivilian && $result['created']) {
+                    app(IncidentTextAnalysisQueue::class)->enqueue($result['report']);
+                }
+
+                return $result;
+            };
             $result = $isCivilian
                 ? app(FaceLivenessProof::class)->storeReport($request->user(), $validated['liveness_proof'], $selfieUpload, $validated['submission_id'], $persist)
                 : $persist();

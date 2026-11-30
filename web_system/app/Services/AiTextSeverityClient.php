@@ -20,6 +20,20 @@ class AiTextSeverityClient
         return (bool) config('services.ai_text.enabled', false);
     }
 
+    /** Initial receipt must not wait for model inference or a running worker. */
+    public function initialForReport(string $description, ?string $incidentType = null): array
+    {
+        $analysis = $this->analyzeForReport('', null, $incidentType);
+        $analysis['reported_fatality_flag'] = ReportedFatalityKeyword::matches($description);
+        if (strtoupper((string) config('services.ai_text.mode', 'MANUAL_ONLY')) !== 'MANUAL_ONLY'
+            && $this->enabled() && trim($description) !== '' && IncidentCategory::normalize($incidentType) !== null) {
+            $analysis['status'] = 'pending';
+            $analysis['summary'] = 'Description analysis is queued. Admin review is required.';
+        }
+
+        return $analysis;
+    }
+
     public function analyzeForReport(string $description, ?string $preferredSeverity = null, ?string $incidentType = null): array
     {
         $analysis = $this->analyze($description, $incidentType);
@@ -81,7 +95,7 @@ class AiTextSeverityClient
                 ]);
 
             if (! $response->successful()) {
-                return $this->needsReview();
+                return [...$this->needsReview(), 'retryable' => $response->status() === 429 || $response->serverError()];
             }
 
             $payload = $response->json();
@@ -133,7 +147,7 @@ class AiTextSeverityClient
             ];
         } catch (\Throwable) {
             // Receiving the emergency report must not depend on the text service.
-            return $this->needsReview();
+            return [...$this->needsReview(), 'retryable' => true];
         }
     }
 

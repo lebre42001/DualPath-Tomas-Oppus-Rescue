@@ -1,6 +1,6 @@
 services:
   web:
-    build:
+    build: &web-build
       context: ./web_system
       dockerfile: deploy/render/Dockerfile
     restart: unless-stopped
@@ -11,7 +11,7 @@ services:
         condition: service_healthy
     expose:
       - "10000"
-    environment:
+    environment: &web-environment
       APP_NAME: AksyRes
       APP_ENV: production
       APP_DEBUG: "false"
@@ -34,7 +34,8 @@ services:
       SESSION_COOKIE: stitch-rescue-web-session
       SESSION_SECURE_COOKIE: "true"
       CACHE_STORE: file
-      QUEUE_CONNECTION: sync
+      QUEUE_CONNECTION: database
+      DB_QUEUE_RETRY_AFTER: "90"
       FILESYSTEM_DISK: local
       BROADCAST_CONNECTION: reverb
       REVERB_APP_ID: ${REVERB_APP_ID:-tomas-oppus-rescue}
@@ -82,6 +83,27 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
+
+  # Exactly one bounded advisory consumer; no HTTP listener or published ports.
+  # Same build and private app storage as web; only web performs migrations.
+  text-worker:
+    build: *web-build
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      <<: *web-environment
+      RUN_SCHEDULER: "false"
+      REVERB_HOST: web
+      REVERB_PORT: "10000"
+      REVERB_SCHEME: http
+    command: ["/usr/local/bin/start-web", "queue"]
+    volumes:
+      - app-storage:/var/www/html/storage/app
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 30s
 
   text-ai:
     build:

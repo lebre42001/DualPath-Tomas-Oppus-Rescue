@@ -1,0 +1,117 @@
+{
+  "label": "baseline",
+  "generated_at_utc": "2026-11-30T01:49:27Z",
+  "environment": "Windows Laragon nginx, four php-cgi workers, cached config and Blade, disposable SQLite WAL, loopback only",
+  "users": {
+    "admins": 5,
+    "civilians": 50
+  },
+  "workload_seconds": 30,
+  "read_workload": {
+    "requests": 177,
+    "errors": 0,
+    "p50_ms": 9462.17,
+    "p95_ms": 14219.71,
+    "max_ms": 15614.06,
+    "status_counts": {
+      "200": 177
+    }
+  },
+  "by_role": {
+    "admin": {
+      "requests": 15,
+      "errors": 0,
+      "p50_ms": 9442.39,
+      "p95_ms": 12443.11,
+      "max_ms": 12443.11,
+      "status_counts": {
+        "200": 15
+      }
+    },
+    "civilian": {
+      "requests": 162,
+      "errors": 0,
+      "p50_ms": 9462.17,
+      "p95_ms": 14219.71,
+      "max_ms": 15614.06,
+      "status_counts": {
+        "200": 162
+      }
+    }
+  },
+  "by_endpoint": {
+    "/lora-reports": {
+      "requests": 5,
+      "errors": 0,
+      "p50_ms": 10069.09,
+      "p95_ms": 12443.11,
+      "max_ms": 12443.11,
+      "status_counts": {
+        "200": 5
+      }
+    },
+    "/monitoring/reports/feed": {
+      "requests": 5,
+      "errors": 0,
+      "p50_ms": 8156.9,
+      "p95_ms": 9442.39,
+      "max_ms": 9442.39,
+      "status_counts": {
+        "200": 5
+      }
+    },
+    "/reports": {
+      "requests": 5,
+      "errors": 0,
+      "p50_ms": 8634.66,
+      "p95_ms": 12082.21,
+      "max_ms": 12082.21,
+      "status_counts": {
+        "200": 5
+      }
+    },
+    "/reports/civilian-collection": {
+      "requests": 62,
+      "errors": 0,
+      "p50_ms": 9927.12,
+      "p95_ms": 12452.72,
+      "max_ms": 12760.8,
+      "status_counts": {
+        "200": 62
+      }
+    },
+    "/reports/create": {
+      "requests": 100,
+      "errors": 0,
+      "p50_ms": 9338.93,
+      "p95_ms": 14854.01,
+      "max_ms": 15614.06,
+      "status_counts": {
+        "200": 100
+      }
+    }
+  },
+  "five_fixture_submissions": {
+    "requests": 5,
+    "errors": 0,
+    "p50_ms": 1106.85,
+    "p95_ms": 1234.08,
+    "max_ms": 1234.08,
+    "status_counts": {
+      "201": 5
+    }
+  },
+  "new_reports": 5,
+  "ai_stub_delay_ms": 500.0,
+  "ai_calls_before_queue_worker": 5,
+  "jobs_before_worker": 0,
+  "jobs_remaining": 0,
+  "ai_completed_reports": 5,
+  "limits": [
+    "Not a KVM 2 capacity test; local Windows/SQLite differs from Linux/MariaDB.",
+    "Synthetic preverified proof fixtures; does not measure camera recognition or spoof resistance.",
+    "AI is a fixed-latency stub, not model inference; no real reports or notifications were sent.",
+    "HTTP client simulation does not execute browser rendering or JavaScript polling.",
+    "No production CPU/RAM measurements or maximum supported user count were established."
+  ]
+}

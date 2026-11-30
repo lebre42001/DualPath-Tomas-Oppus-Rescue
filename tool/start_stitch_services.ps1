@@ -390,6 +390,16 @@ $services = @(
     ProcessName = 'php.exe'
   },
   @{
+    Name = 'laravel-ai-queue'
+    FilePath = $php
+    Arguments = @(('"' + (Join-Path $root 'web_system\artisan') + '"'), 'queue:work', 'database', '--queue=ai-text', '--sleep=2', '--tries=3', '--timeout=20', '--backoff=5', '--memory=192')
+    Port = 0
+    WorkingDirectory = Join-Path $root 'web_system'
+    # The absolute artisan path prevents matching another checkout's worker.
+    CommandFragments = @((Join-Path $root 'web_system\artisan'), 'queue:work database --queue=ai-text --sleep=2')
+    ProcessName = 'php.exe'
+  },
+  @{
     Name = 'reverb'
     FilePath = $php
     Arguments = @('artisan', 'reverb:start', '--host=0.0.0.0', '--port=8080')
@@ -434,6 +444,13 @@ if (Test-Path -LiteralPath $livenessPython) {
 }
 
 $results = foreach ($service in $services) {
+  # A database queue worker exits if it boots before the local database is up.
+  # Keep this prerequisite even when optional application health checks are skipped.
+  if ($service.Name -eq 'laravel-ai-queue' -and -not (Wait-ForTcpPort -TargetHost '127.0.0.1' -Port 3306)) {
+    Write-Warning 'Text AI queue worker was not started: MySQL port 3306 is unavailable. Start MySQL, run migrations, then run this helper again.'
+    [pscustomobject]@{ Name = $service.Name; Status = 'database_unavailable'; Pid = 'n/a' }
+    continue
+  }
   Start-ManagedProcess @service
 }
 
@@ -487,4 +504,5 @@ if ($textTestModelPath) { Write-Host 'Lab API    : http://127.0.0.1:8101/ready/t
 Write-Host 'Reverb     : http://127.0.0.1:8080'
 Write-Host ''
 Write-Host "Logs are stored in: $runtimeDir"
+Write-Host 'Text AI queue: database / ai-text; laravel-ai-queue.out.log and laravel-ai-queue.err.log'
 Write-Host "To stop everything, run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\tool\\stop_stitch_services.ps1"

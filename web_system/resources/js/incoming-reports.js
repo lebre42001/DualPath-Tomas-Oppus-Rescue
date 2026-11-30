@@ -27,6 +27,72 @@ export class IncomingReportState {
     snapshot() { return { cursor: this.cursor, seen: [...this.seen], unread: [...this.unread.values()] }; }
 }
 
+// Keep a fallback feed even when Reverb is unavailable. A background admin tab
+// still checks for arrivals (and sounds its alarm); it simply checks less often.
+export class IncomingReportPoller {
+    constructor(run, { timers, isHidden, isOnline, onSchedule = () => {} }) {
+        this.run = run;
+        this.timers = timers;
+        this.isHidden = isHidden;
+        this.isOnline = isOnline;
+        this.onSchedule = onSchedule;
+        this.timer = null;
+        this.active = false;
+        this.running = false;
+        this.pending = false;
+        this.failures = 0;
+    }
+
+    delay() {
+        return Math.min((this.isHidden() ? 15000 : 5000) * (2 ** Math.min(this.failures, 4)), 60000);
+    }
+
+    clear() {
+        if (this.timer !== null) this.timers.clearTimeout(this.timer);
+        this.timer = null;
+    }
+
+    schedule(delay = this.delay()) {
+        this.clear();
+        if (!this.active) return;
+        if (!this.isOnline()) { this.onSchedule(null, 'offline'); return; }
+        this.onSchedule(delay, this.failures ? 'retry' : 'checking');
+        this.timer = this.timers.setTimeout(() => { this.timer = null; this.request(); }, delay);
+    }
+
+    start() { this.active = true; this.request(); }
+
+    stop() { this.active = false; this.pending = false; this.clear(); }
+
+    wake() { this.failures = 0; this.request(); }
+
+    visibilityChanged() {
+        if (!this.isHidden()) this.wake();
+        else if (!this.running) this.schedule();
+    }
+
+    async request() {
+        if (!this.active) return;
+        this.clear();
+        if (!this.isOnline()) { this.onSchedule(null, 'offline'); return; }
+        // Visibility/online events during a slow request must cause one follow-up,
+        // rather than overlapping it or losing the requested catch-up entirely.
+        if (this.running) { this.pending = true; return; }
+        this.running = true;
+        this.pending = false;
+        let result;
+        try {
+            result = await this.run();
+            this.failures = result?.ok === false ? this.failures + 1 : 0;
+        } catch (_) { this.failures++; }
+        finally {
+            this.running = false;
+            if (result?.stop) this.stop();
+            if (this.active) this.schedule(this.pending || (!this.failures && result?.hasMore) ? 0 : this.delay());
+        }
+    }
+}
+
 let controller = null;
 export function receiveIncomingReport(payload) { controller?.receive(payload, false); }
 
@@ -43,7 +109,7 @@ export function initializeIncomingReports(onReport) {
     const status = panel.querySelector('[data-incoming-status]');
     const soundButtons = document.querySelectorAll('[data-incoming-sound]');
     const stopButtons = document.querySelectorAll('[data-incoming-sound-stop]');
-    let alarm = null, busy = false, stopped = false, unauthorized = false, timer = null, baselineNeeded = true;
+    let alarm = null, stopped = false, unauthorized = false, baselineNeeded = true;
     const syncSound = () => {
         if (alarm) {
             // Only the user's preference survives navigation. A stale pending
@@ -162,8 +228,7 @@ export function initializeIncomingReports(onReport) {
         } catch (_) { /* Invalid optional preferences cannot stop report monitoring. */ }
     });
     const poll = async () => {
-        if (busy || stopped) return;
-        busy = true;
+        if (stopped) return { stop: true };
         const abort = new AbortController();
         const timeout = window.setTimeout(() => abort.abort(), 15000);
         try {
@@ -175,24 +240,46 @@ export function initializeIncomingReports(onReport) {
             if ([401, 403].includes(response.status)) { alarm?.stop(); stopped = true; unauthorized = true; throw new Error('Sign in again to receive reports.'); }
             if (!response.ok) throw new Error('Updates delayed; retrying.');
             const data = await response.json();
-            for (const item of data.items) controller.receive(item, baselineNeeded || data.initial === true);
-            if (Number.isSafeInteger(data.cursor)) state.cursor = baselineNeeded ? data.cursor : Math.max(state.cursor ?? 0, data.cursor);
+            if (stopped) return { stop: true };
+            if (!Array.isArray(data.items) || !Number.isSafeInteger(data.cursor) || data.cursor < 0) throw new Error('Invalid report feed.');
+            const initial = baselineNeeded || data.initial === true;
+            const previousCursor = state.cursor;
+            for (const item of data.items) controller.receive(item, initial);
+            state.cursor = baselineNeeded ? data.cursor : Math.max(state.cursor ?? 0, data.cursor);
             baselineNeeded = false;
-            save(); status.textContent = 'Checking for new reports every 5 seconds';
-        } catch (error) { status.textContent = stopped ? error.message : 'Updates delayed; retrying.'; }
-        finally { window.clearTimeout(timeout); busy = false; }
+            save();
+            // The server caps incremental pages at 50. Drain a full page promptly
+            // so a backlog is never spread over many background polling periods.
+            return { ok: true, hasMore: !initial && data.items.length === 50 && state.cursor > (previousCursor ?? 0) };
+        } catch (error) {
+            status.textContent = stopped ? error.message : 'Updates delayed; retrying.';
+            return { ok: false, stop: stopped };
+        }
+        finally { window.clearTimeout(timeout); }
     };
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) void poll(); });
-    window.addEventListener('pagehide', () => { alarm?.suspend(); stopped = true; window.clearInterval(timer); });
+    const poller = new IncomingReportPoller(poll, {
+        timers: window,
+        isHidden: () => document.hidden,
+        isOnline: () => window.navigator?.onLine !== false,
+        onSchedule: (delay, reason) => {
+            status.textContent = reason === 'offline' ? 'Offline; report checks resume when the connection returns.'
+                : reason === 'retry' ? `Updates delayed; retrying in ${delay / 1000} seconds.`
+                : delay === 0 ? 'Checking remaining new reports...'
+                : `Checking for new reports every ${delay / 1000} seconds${document.hidden ? ' while this tab is in the background' : ''}`;
+        },
+    });
+    document.addEventListener('visibilitychange', () => poller.visibilityChanged());
+    window.addEventListener('online', () => poller.wake());
+    window.addEventListener('offline', () => poller.request());
+    window.addEventListener('pagehide', () => { alarm?.suspend(); stopped = true; poller.stop(); });
     window.addEventListener('pageshow', event => {
         if (!event.persisted || unauthorized) return;
         stopped = false;
-        window.clearInterval(timer);
-        void poll(); timer = window.setInterval(poll, 5000);
+        poller.start();
     });
     syncSound();
     // Restore the desired setting on every document without inventing a saved
     // browser activation. Failure stays visible; a genuine Test gesture can retry.
     if (alarm?.enabled) void alarm.unlock();
-    render(); void poll(); timer = window.setInterval(poll, 5000);
+    render(); poller.start();
 }

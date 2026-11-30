@@ -3,6 +3,16 @@ set -eu
 
 export PORT="${PORT:-10000}"
 
+# The compose worker waits for web readiness/migrations and runs no web server,
+# scheduler, or Reverb. Recycling releases memory; Compose restarts its process.
+if [ "${1:-web}" = "queue" ]; then
+    mkdir -p storage/framework/cache/data storage/framework/views bootstrap/cache
+    chown -R www-data:www-data storage/framework bootstrap/cache
+    php artisan config:cache
+    exec su-exec www-data:www-data php artisan queue:work database --queue=ai-text \
+        --sleep=2 --tries=3 --timeout=20 --backoff=5 --memory=192 --max-jobs=250 --max-time=3600
+fi
+
 envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/http.d/default.conf
 
 mkdir -p \
@@ -36,6 +46,7 @@ if [ "${RUN_DEMO_SEEDERS:-false}" = "true" ]; then
 fi
 
 php artisan config:cache
+php artisan view:cache
 
 php-fpm -D
 php artisan reverb:start --host=127.0.0.1 --port=8080 &

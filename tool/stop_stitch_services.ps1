@@ -8,6 +8,13 @@ New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $mysqlAdmin = 'C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysqladmin.exe'
 
 $serviceDefinitions = @(
+  # Stop this checkout's portless queue worker before shutting down its database.
+  @{
+    Name = 'laravel-ai-queue'
+    Port = 0
+    CommandFragments = @((Join-Path $root 'web_system\artisan'), 'queue:work database --queue=ai-text --sleep=2')
+    ProcessName = 'php.exe'
+  },
   @{
     Name = 'mysql'
     Port = 3306

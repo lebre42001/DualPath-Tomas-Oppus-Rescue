@@ -149,7 +149,7 @@ http://192.168.1.5:8000/dashboard
 
 ## One-Click Startup
 
-Use the root helper script if you want the `web system`, `Reverb`, and `AI service` to start together.
+Use the root helper script to start the local web system, scheduler, Reverb, AI service, and the database-backed text AI queue worker together.
 
 ### Step by step
 
@@ -157,7 +157,7 @@ Use the root helper script if you want the `web system`, `Reverb`, and `AI servi
 2. Go to the project root:
 
 ```bash
-cd "C:\laragon\www\CAPSTONE EMERGENCY SYSTEM\stitch updated\stitch"
+cd "C:\laragon\www\TomasOppusRescue-main"
 ```
 
 3. Run the startup script:
@@ -173,7 +173,15 @@ pwsh -File .\tool\start_stitch_services.ps1
 http://127.0.0.1:8000
 ```
 
-6. If you want to stop all three services later, run:
+The text AI worker processes the `ai-text` queue in the background so incident submission does not wait for analysis. Run `php artisan migrate` in `web_system/` before the first start after an update; the database must contain the queue tables. The helper waits for local MySQL, launches the worker in a hidden window, and keeps its PID and logs under `tool/runtime/laravel-ai-queue.*`. If the worker exits, the status helper shows it as stopped; rerun the start helper after correcting the error. Process status alone does not prove that queued jobs succeeded.
+
+For manual troubleshooting from `web_system/`, use the same worker command:
+
+```powershell
+php artisan queue:work database --queue=ai-text --sleep=2 --tries=3 --timeout=20 --backoff=5 --memory=192
+```
+
+6. To stop the managed services later, run:
 
 ```bash
 pwsh -File .\tool\stop_stitch_services.ps1
@@ -190,6 +198,8 @@ The status helper can detect existing live processes even if old PID files are s
 ### What the startup script starts
 
 - Laravel web server on port `8000`
+- Laravel scheduler for scheduled maintenance
+- One database queue worker for text AI jobs on `ai-text` (no listening port)
 - Reverb/WebSocket server on port `8080`
 - Python AI severity service on port `8100`
 - Responder route guidance uses the configured routing service and falls back to a safe estimate if the router is unavailable
@@ -199,6 +209,7 @@ The status helper can detect existing live processes even if old PID files are s
 The startup script writes logs here:
 
 - `tool/runtime/laravel-serve.out.log`
+- `tool/runtime/laravel-ai-queue.out.log` and `tool/runtime/laravel-ai-queue.err.log`
 - `tool/runtime/reverb.out.log`
 - `tool/runtime/ai-service.out.log`
 
