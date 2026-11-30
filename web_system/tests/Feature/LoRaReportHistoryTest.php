@@ -79,12 +79,16 @@ class LoRaReportHistoryTest extends TestCase
                 foreach ($review->getElementsByTagName('section') as $section) {
                     $headings[] = trim($section->getElementsByTagName('h3')->item(0)->textContent);
                 }
-                $this->assertSame(['Emergency description', 'Description analysis and severity review'], array_slice($headings, 0, 2));
+                $expectedLeadSections = $report->transmission_type === 'lora'
+                    ? ['Emergency description', 'Possibly related reports', 'Description analysis and severity review']
+                    : ['Emergency description', 'Description analysis and severity review'];
+                $this->assertSame($expectedLeadSections, array_slice($headings, 0, count($expectedLeadSections)));
                 $this->assertSame('Admin response', end($headings));
                 if ($report->transmission_type === 'lora') {
                     $this->assertContains('Verify report authenticity', $headings);
                     $this->assertNotContains('Verification Selfie', $headings);
                 } else {
+                    $this->assertNotContains('Possibly related reports', $headings);
                     $this->assertContains('Evidence', $headings);
                     $this->assertContains('Verification Selfie', $headings);
                     $this->assertContains('Map location', $headings);

@@ -135,6 +135,26 @@ body.admin-portal .lora-report-open-label { font-weight: 800; }
 body.admin-portal .lora-report-pagination { flex-wrap: wrap; gap: 12px; }
 body.admin-portal .lora-report-page-jump { display: flex; gap: 7px; align-items: center; margin: 0; }
 body.admin-portal .lora-review-detail { gap: 16px; }
+body.admin-portal .lora-related-panel { display: grid; gap: 12px; min-width: 0; }
+body.admin-portal .lora-related-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+body.admin-portal .lora-related-heading > div { min-width: 0; flex: 1 1 420px; }
+body.admin-portal .lora-related-heading h3 { margin-bottom: 6px; }
+body.admin-portal .lora-related-window { margin: 0; }
+body.admin-portal .lora-related-candidates { display: grid; gap: 10px; }
+body.admin-portal .lora-related-candidate { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-alt); min-width: 0; }
+body.admin-portal .lora-related-candidate h4, body.admin-portal .lora-related-candidate h5 { margin: 0; }
+body.admin-portal .lora-related-candidate .lora-review-description { margin: 0; }
+body.admin-portal .lora-related-metadata, body.admin-portal .lora-compare-metadata { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; margin: 0; }
+body.admin-portal .lora-related-metadata > div, body.admin-portal .lora-compare-metadata > div { min-width: 0; overflow-wrap: anywhere; }
+body.admin-portal .lora-related-metadata dt, body.admin-portal .lora-compare-metadata dt { color: var(--muted); font-size: .76rem; font-weight: 700; }
+body.admin-portal .lora-related-metadata dd, body.admin-portal .lora-compare-metadata dd { margin: 3px 0 0; }
+body.admin-portal .lora-related-cautions { margin: 0; color: var(--muted); }
+body.admin-portal .lora-compare-page { display: grid; gap: 18px; }
+body.admin-portal .lora-compare-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+body.admin-portal .lora-compare-report { display: grid; gap: 12px; min-width: 0; }
+body.admin-portal .lora-compare-report h3 { overflow-wrap: anywhere; }
+body.admin-portal .lora-compare-original { white-space: pre-wrap; overflow-wrap: anywhere; }
+body.admin-portal .lora-compare-evidence ul { padding-left: 1.25rem; }
 body.admin-portal .lora-review-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 body.admin-portal .lora-review-heading-copy { flex: 1 1 250px; min-width: 0; overflow-wrap: anywhere; }
 body.admin-portal .lora-review-description { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -154,6 +174,8 @@ body.admin-portal .online-review-detail .preview-thumb { max-height: 320px; obje
     body.admin-portal .lora-report-filters label { flex: 1 1 130px; }
     body.admin-portal .lora-report-pagination .action-row { flex-wrap: wrap; }
     body.admin-portal .lora-review-metadata { grid-template-columns: minmax(0,1fr); }
+    body.admin-portal .lora-related-metadata, body.admin-portal .lora-compare-metadata, body.admin-portal .lora-compare-grid { grid-template-columns: minmax(0,1fr); }
+    body.admin-portal .lora-related-heading .btn, body.admin-portal .lora-compare-page > .panel-head .btn { width: 100%; }
 }
 
 @media (max-width: 700px) {

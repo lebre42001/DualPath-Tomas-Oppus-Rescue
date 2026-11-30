@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\IncidentReport;
+use App\Services\RelatedLoraReportMatcher;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use App\Support\IncidentFeedBroadcaster;
 use App\Models\LoraNodeState;
@@ -15,6 +17,41 @@ use Illuminate\View\View;
 
 class LoRaReportController extends Controller
 {
+    public function related(Request $request, IncidentReport $incidentReport, RelatedLoraReportMatcher $matcher): JsonResponse
+    {
+        abort_unless($request->user()?->is_admin, 403);
+        abort_unless($incidentReport->transmission_type === 'lora', 404);
+
+        $result = $matcher->suggestions($incidentReport);
+        foreach ($result['candidates'] as &$candidate) {
+            $candidate['compare_url'] = route('lora-reports.compare', [
+                'incidentReport' => $incidentReport,
+                'candidate' => $candidate['candidate']['id'],
+            ]);
+        }
+        unset($candidate);
+
+        return response()->json($result, 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function compare(
+        Request $request,
+        IncidentReport $incidentReport,
+        IncidentReport $candidate,
+        RelatedLoraReportMatcher $matcher,
+    ): Response {
+        abort_unless($request->user()?->is_admin, 403);
+        abort_unless($incidentReport->transmission_type === 'lora'
+            && $candidate->transmission_type === 'lora'
+            && $incidentReport->getKey() !== $candidate->getKey(), 404);
+
+        return response()->view('lora-reports.compare', [
+            'comparison' => $matcher->compare($incidentReport, $candidate),
+            'reviewUrl' => route('lora-reports.index', ['review' => $incidentReport->getKey()]),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function verify(Request $request, IncidentReport $incidentReport): RedirectResponse
     {
         abort_unless($request->user()?->is_admin && $incidentReport->transmission_type === 'lora', 403);

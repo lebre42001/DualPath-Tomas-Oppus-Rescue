@@ -1,0 +1,19 @@
+{
+    "environment": "Isolated local SQLite and private file storage; actual Laravel routes.",
+    "base_url": "http://127.0.0.1:8891",
+    "created_at": "2026-11-16T00:34:19+00:00",
+    "civilian_id": 1,
+    "admin_id": 2,
+    "online_id": 1,
+    "online_reference": "DEMO-ONLINE-20261116-001",
+    "submission_uuid": "a87078bb-965d-4ba7-9df1-ea784b4358cb",
+    "lora_id": 2,
+    "lora_reference": "DEMO-LORA-20261116-001",
+    "duplicate_check": {
+        "created": false,
+        "same_record": true
+    },
+    "report_count": 2,
+    "fixture_boundary": "Records were created by the real ingestor during setup, not by a civilian form or physical radio. Account verification state is a fixture; no liveness or credentials are being certified.",
+    "outbound_controls": "Broadcast null, mail array, no queue worker, routing disabled, AI manual only. Loopback binding only."
+}

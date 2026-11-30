@@ -1,0 +1,86 @@
+[
+  {
+    "figure": "Figure C.1",
+    "file": "C01a_civilian_input_overview.png",
+    "capture_timestamp": "2026-11-16T08:41:29+08:00",
+    "sha256": "5656dc5a27be2b5eac7c8a747acb85778ee82ef31eae729d90b0b339ae29ae1c",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.2",
+    "file": "C01b_civilian_input_validation.png",
+    "capture_timestamp": "2026-11-16T08:40:55+08:00",
+    "sha256": "80bdc83639c5bedc8832db8b871d61ba3f9112819bb1285c2ef904c51f524a07",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.3",
+    "file": "C02_persisted_demo_readback.png",
+    "capture_timestamp": "2026-11-16T08:46:33+08:00",
+    "sha256": "d75621dc79ec8e920289a2af34f6a37e621f593739c2fa2dc96c2a8919632223",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.4",
+    "file": "C03a_owned_history_filters.png",
+    "capture_timestamp": "2026-11-16T08:45:45+08:00",
+    "sha256": "98997312cb01e12f2bd7f24205c5da94db1bc6338ae128c5100b2aa0aba0b71f",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.5",
+    "file": "C03b_actual_device_draft.png",
+    "capture_timestamp": "2026-11-16T08:43:39+08:00",
+    "sha256": "5159b9a81c55ba7609de5dfaffdc56e54505332be5560cf4fb7db28ca6d64b57",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.6",
+    "file": "C04a_before_human_review.png",
+    "capture_timestamp": "2026-11-16T08:55:51+08:00",
+    "sha256": "406a948afe4941c2841ecfde62ae635e49953da3182d59ea53f597dd41e70c2a",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.7",
+    "file": "C04b_saved_human_assessment.png",
+    "capture_timestamp": "2026-11-16T08:56:58+08:00",
+    "sha256": "74c19fa4456a171cf065cfedc69668e7503f9008499b531fa8b2b52ee93fbed3",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.8",
+    "file": "C05_archived_node_confirmation.png",
+    "capture_timestamp": "NOT VERIFIED; supplied in November 10 asset package",
+    "sha256": "3a9bbbba6ba63520c8b97171697cee8f36951db5827bd27e3e02b45bebc9d821",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.9",
+    "file": "C08a_lora_review_source.png",
+    "capture_timestamp": "2026-11-16T08:57:32+08:00",
+    "sha256": "118963a74fd7260d438a95cf331252f5333ce021e04d84849f6be5bd3333cb68",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.10",
+    "file": "C08b_lora_metadata_limits.png",
+    "capture_timestamp": "2026-11-16T08:58:05+08:00",
+    "sha256": "3abca3cbad19aca5fe65fc92cee500effad54caf8fcdeb8653818d2bb9f23b72",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.11",
+    "file": "C10_aggregate_demo_dashboard.png",
+    "capture_timestamp": "2026-11-16T08:49:09+08:00",
+    "sha256": "a2898a47932b70c8a61e003ba264f0f815b39a078a28864dbb7ce04b0def305b",
+    "masked": "none"
+  },
+  {
+    "figure": "Figure C.12",
+    "file": "C11_personal_admin_logs.png",
+    "capture_timestamp": "2026-11-16T09:03:48+08:00",
+    "sha256": "b82f267ed7fa9c419afbc0d06cc130ab9c5b990e69751e3a2616c434b577e018",
+    "masked": "none"
+  }
+]

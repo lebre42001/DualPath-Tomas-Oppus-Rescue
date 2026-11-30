@@ -104,6 +104,8 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
 
     Route::middleware('responder')->group(function (): void {
         Route::get('/lora-reports', [LoRaReportController::class, 'index'])->name('lora-reports.index');
+        Route::get('/lora-reports/{incidentReport}/related', [LoRaReportController::class, 'related'])->middleware('throttle:60,1')->name('lora-reports.related');
+        Route::get('/lora-reports/{incidentReport}/compare/{candidate}', [LoRaReportController::class, 'compare'])->name('lora-reports.compare');
         Route::get('/lora-reports/{incidentReport}/print', [LoRaReportController::class, 'print'])->name('lora-reports.print');
         Route::post('/lora-reports/{incidentReport}/verification', [LoRaReportController::class, 'verify'])->name('lora-reports.verification');
         Route::get('/monitoring', MonitoringDashboardController::class)->name('monitoring');

@@ -1,0 +1,12 @@
+{
+  "web_system/config/database.php": "06759b7b36b8641e9025fe03dd728970c4cb02d5b58ff709cbb0649987b4bfc2",
+  "web_system/app/Http/Controllers/Web/IncidentReportController.php": "7c3448be2767833ac9d1248c2b9ebfec1e6a098a4a2d7785644ab0b461ccab83",
+  "web_system/app/Support/IncidentReportIngestor.php": "479867f79008b1ec9728fb017b7e8431e5a684ab78b9129ebebf73c655f0b953",
+  "web_system/app/Http/Controllers/Web/IncidentSeverityReviewController.php": "deb50b41a9ad14ef503e082cf3f85337fa5e17dfb839de7900e38aa472d76885",
+  "web_system/app/Observers/IncidentReportObserver.php": "f05356ff746458b366314a369dbb3d21789b3fd0d1f0c0b1bfc6e3a75ba7f207",
+  "Arduino/Arduino/FieldNode/FieldNode.ino": "3cf9251028b69aa75662a9bf54aaa10be909b91c4a518209ea39e8ab95d5152c",
+  "Arduino/Arduino/GatewayNode1/GatewayNode1.ino": "fb949bfd1298d821708776ec40ffd5533cea0baa8712ff8cfa732a50db5ec796",
+  "web_system/app/Http/Controllers/Api/LoRaAlertIngestController.php": "0a4b9c99b39b605a28a0136a54468a562b3bace4742e5b0b79388ef2d2170bbb",
+  "ai_service/src/ai_service/text_training.py": "48a78c9e17e2d8e903ebce2114b45897958e060f31d7d4182e7b474f35bacf00",
+  "ai_service/src/ai_service/text_inference.py": "dbb4b73808bd5a892cf187448f4be82bde3b3c6c375d0f5d98a1316c7cdf46a2"
+}

@@ -20,6 +20,21 @@
         <h3>Emergency description</h3>
         <p class="lora-review-description">{{ $report->description ?: 'No description provided.' }}</p>
     </section>
+    @if (auth()->user()?->is_admin)
+    <section class="detail-card lora-related-panel" data-lora-related-reports data-endpoint="{{ route('lora-reports.related', $report) }}">
+        <div class="lora-related-heading">
+            <div>
+                <h3>Possibly related reports</h3>
+                <p class="section-copy">Matching wording can help find reports about the same incident. It does not confirm the event or show that reporters are independent witnesses. Reporter names are self-declared and are not used for matching.</p>
+            </div>
+            <button type="button" class="btn btn-secondary" data-lora-related-load>Check possible matches</button>
+        </div>
+        <p class="lora-related-window section-copy" data-lora-related-window></p>
+        <div data-lora-related-results aria-live="polite">
+            <p class="section-copy">Suggestions are generated on request. This does not change report status or queue a LoRa reply.</p>
+        </div>
+    </section>
+    @endif
     <section class="detail-card" data-lora-description-analysis>
         <h3>Description analysis and severity review</h3>
         <p class="section-copy">The short LoRa description uses the same text analysis as online reports. An admin must confirm or correct the severity. This does not verify report authenticity or send a radio acknowledgment.</p>

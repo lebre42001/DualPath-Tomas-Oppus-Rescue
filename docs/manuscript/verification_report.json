@@ -1,0 +1,26 @@
+{
+  "verified_at": "2026-11-16T09:21:40+08:00",
+  "git_commit": "afecd1801480a0c420fb368c8323ed51e45b010e",
+  "source_sha256": "1fff8f0ca0b51280e0ce4b49b1c5465d45617d72ab5978d3444062cd531f49ad",
+  "output_sha256": "68e0378cede45770bc21effb1112c930cb5c563039a0ad64a2e14fe9337f03aa",
+  "source_excerpts": 21,
+  "source_files": 10,
+  "current_screenshots": 11,
+  "archived_screenshots": 1,
+  "C_sections": 11,
+  "pdf_preview_pages": 233,
+  "navigation_entries_verified": 266,
+  "preserved_original_body_blocks": 1378,
+  "styles_margins_sections_and_footers_preserved": true,
+  "source_verbatim_check": "21/21 exact contiguous source ranges",
+  "application_source_modified": false,
+  "controlled_runtime": "isolated profile only; evidence server stopped after capture",
+  "runtime_validation": "No application implementation changes. Limited real-ingestor duplicate check and UI human review verified; full test suite not run.",
+  "rendering": "User-authorized Word 2016 PDF preview; Poppler PNGs inspected. Canonical LibreOffice renderer unavailable.",
+  "remaining_limits": [
+    "Complete civilian photo/GPS/proof submission NOT TESTED",
+    "Physical radio queue/send/relay/receipt/reply/trace NOT TESTED — HARDWARE NOT AVAILABLE for this session",
+    "Pilot release match and deployed parity NOT VERIFIED",
+    "Older chapter and Appendix D implementation scope retained; separate reconciliation required"
+  ]
+}

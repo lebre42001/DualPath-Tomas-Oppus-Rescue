@@ -1,0 +1,31 @@
+﻿{
+    "captured_at": "2026-11-16T08:43:33+08:00",
+    "reports": [
+        {
+            "id": 1,
+            "reference": "DEMO-ONLINE-20261116-001",
+            "status": "received",
+            "severity": null,
+            "ai_source": "manual_only",
+            "ai_status": "needs_review",
+            "source": "online",
+            "description": "DEMO ONLY: Two motorcycles collided in a fictional training area. One conscious rider reports leg pain. No real emergency.",
+            "coordination_log": null,
+            "response_notes": null
+        },
+        {
+            "id": 2,
+            "reference": "DEMO-LORA-20261116-001",
+            "status": "received",
+            "severity": null,
+            "ai_source": "manual_only",
+            "ai_status": "needs_review",
+            "source": "lora",
+            "description": "DEMO ONLY: Fictional collision; conscious rider with leg pain.",
+            "coordination_log": null,
+            "response_notes": null
+        }
+    ],
+    "audit_count": 0,
+    "admin_activity_count": 0
+}

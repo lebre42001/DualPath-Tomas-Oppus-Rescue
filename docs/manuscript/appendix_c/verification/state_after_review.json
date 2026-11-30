@@ -1,0 +1,57 @@
+﻿{
+    "captured_at": "2026-11-16T08:56:44+08:00",
+    "reports": [
+        {
+            "id": 1,
+            "reference": "DEMO-ONLINE-20261116-001",
+            "status": "received",
+            "severity": "Serious",
+            "ai_source": "human_responder",
+            "ai_status": "complete",
+            "source": "online",
+            "description": "DEMO ONLY: Two motorcycles collided in a fictional training area. One conscious rider reports leg pain. No real emergency.",
+            "coordination_log": [
+                {
+                    "label": "Description severity review: Serious",
+                    "actor_name": "DEMO Officer",
+                    "actor_id": 2,
+                    "actor_role": "Admin",
+                    "status": "received",
+                    "review_scope": "description_only",
+                    "reviewed_label": "serious",
+                    "reviewed_severity": "Serious",
+                    "review_notes": "DEMO ONLY: Fictional collision and leg pain; human label entered for interface testing.",
+                    "public_note": "DEMO ONLY: Fictional collision with reported leg pain. Serious selected for interface testing; no real emergency.",
+                    "review_method": "human_assessment",
+                    "ai_suggestion": null,
+                    "description_sha256": "2f58e78efaec5e09647b0fe03da4da7b9a81f941e0aaa738381777eaf0050616",
+                    "previous_severity": "Awaiting responder",
+                    "previous_stored_severity": null,
+                    "previous_ai_source": "manual_only",
+                    "previous_ai_summary": "Manuscript fixture: no AI inference was requested. Awaiting human assessment.",
+                    "previous_ai_confidence": null,
+                    "previous_ai_probabilities": null,
+                    "previous_ai_model_name": null,
+                    "previous_ai_model_version": null,
+                    "historical_ai_data_label": null,
+                    "occurred_at": "2026-11-16T00:56:34+00:00"
+                }
+            ],
+            "response_notes": null
+        },
+        {
+            "id": 2,
+            "reference": "DEMO-LORA-20261116-001",
+            "status": "received",
+            "severity": null,
+            "ai_source": "manual_only",
+            "ai_status": "needs_review",
+            "source": "lora",
+            "description": "DEMO ONLY: Fictional collision; conscious rider with leg pain.",
+            "coordination_log": null,
+            "response_notes": null
+        }
+    ],
+    "audit_count": 1,
+    "admin_activity_count": 7
+}
