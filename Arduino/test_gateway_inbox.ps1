@@ -20,6 +20,7 @@ $functions = @('queueGatewayPacket','restoreGatewayInbox','forwardQueuedSosIfNee
 $wait = [regex]::Match($source, '(?ms)^  while \(xQueueReceive\(apiResultQueue, &completed, 0\) != pdTRUE\) \{.*?^  \}')
 if (-not $wait.Success) { throw 'Cooperative HTTP wait is missing.' }
 $waitBody = $wait.Value.Replace('while (xQueueReceive(apiResultQueue, &completed, 0) != pdTRUE)', 'while (!ApiComplete())')
+$waitBody = $waitBody.Replace('NodeRecovery::callerExpired', 'NodeRecovery.callerExpired')
 $ns = 'InboxTest_' + [guid]::NewGuid().ToString('N')
 Add-Type -Language CSharp -TypeDefinition @"
 using System;
@@ -35,11 +36,15 @@ public class FakePrefs {
 }
 public class Dummy { public void println(string s) {} public void processNextRequest() {} }
 public class FakeMeshRadio { public void tick(uint now) {} }
+public static class NodeRecovery { public static bool callerExpired(uint now,uint started){return unchecked(now-started)>=15000;} }
 public static class AckRecovery { public static bool verify(string packet) { return packet.StartsWith("ACKREQ|") && packet.EndsWith("|signed"); } }
 public class Harness {
     public uint clock=0, meshInvalidFrames=0;
     public int nextSosNode=2, Calls=0, RadioPasses=0, LedPasses=0;
-    public bool Accepted=false;
+    public bool Accepted=false,radioInitialized=true,apiRequestBusy=false;
+    public object work=new object(),abandonedApiWork=null;
+    public uint activeApiStartedMs=0,lastApiFinishedMs=0; public int lastApiStatusCode=0;
+    public string gatewayStatus="";
     public GatewayRadioItem[] sosInbox=new GatewayRadioItem[11], heartbeatInbox=new GatewayRadioItem[11], probeInbox=new GatewayRadioItem[11], ackRequestInbox=new GatewayRadioItem[11];
     FakePrefs prefs=new FakePrefs(); Dummy Serial=new Dummy(), dnsServer=new Dummy();
     FakeMeshRadio meshRadio=new FakeMeshRadio();
@@ -62,7 +67,7 @@ public class Harness {
         if(clock==800)queueGatewayPacket("HB|NODE_3|latest",-70,8);
     }
     $($functions -join "`n")
-    public void Wait(){ $waitBody }
+    public bool Wait(){ $waitBody return true; }
     public bool Flush(){ return forwardQueuedSosIfNeeded(); }
     public void Restore(){ restoreGatewayInbox(); }
     public void Queue(string packet){ queueGatewayPacket(packet,-50,8); }

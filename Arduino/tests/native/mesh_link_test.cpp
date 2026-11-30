@@ -17,6 +17,14 @@ using Pump=MeshLink::Pump<Port>;
 static void run(Pump& pump,Port& port,uint32_t start,uint32_t duration){for(uint32_t i=0;i<duration;++i){port.now=start+i;pump.tick(port.now);}}
 static String sos(int n){return "SOS|NODE_2-"+String(n)+"|NODE_2|time|R|Crash|NA|0|12|NODE_2|Bridge|tag";}
 int main(){
+  {Port p;Pump q(p,sent);completed.clear();q.begin(29,0);assert(q.enqueue(sos(77),0));
+   for(uint32_t t=0;t<300&&!q.busy();++t)run(q,p,t,1);
+   // Reset while selected for CAD must keep that pending packet in the queue.
+   q.radioReset(300);run(q,p,300,1500);assert(q.transmitted==1&&completed.size()==1);}
+  {Port p;Pump q(p,sent);completed.clear();q.begin(31,0);q.enqueue(sos(78),0);
+   uint32_t t=0;for(;t<300&&p.phase!=2;++t)run(q,p,t,1);assert(p.phase==2);
+   // A reset before TX_DONE requeues the exact active packet, never reports it delivered.
+   q.radioReset(t);assert(completed.empty());p.phase=0;run(q,p,t,1500);assert(q.transmitted==1&&completed[0]==sos(78));}
   {Port p;Pump q(p,sent);completed.clear();q.begin(5,0);assert(q.enqueue(sos(1),0));assert(completed.empty());
    p.rx=true;run(q,p,0,500);assert(p.cads==0&&p.packets.empty());assert(q.deferred>0);
    p.rx=false;run(q,p,500,1000);assert(completed.size()==1&&q.transmitted==1&&q.depth()==0);}

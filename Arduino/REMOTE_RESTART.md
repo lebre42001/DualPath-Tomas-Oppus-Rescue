@@ -77,6 +77,105 @@ Verify one clearly designated test node first, including a saved pending report,
 its returned admin response, and the signed restart confirmation. Software tests
 and ESP32 compilation do not establish a successful physical radio restart.
 
+## Automatic recovery and report delivery
+
+The matching firmware adds local recovery to NODE_1 and NODE_2 through NODE_10.
+The device's watchdog can recover a stalled application without first receiving
+a website Restart command. The website still cannot distinguish a CPU hang from
+lost power or an interrupted radio path merely because heartbeats stopped.
+
+Radio recovery responds to local modem initialization/register faults. Existing
+RX/CAD/TX timeout handling remains in place. Weak RSSI, absent neighbors, missing
+server receipt, and gateway internet/server outages are not reboot triggers.
+Repeated automatic recovery is limited so an ordinary connection problem does
+not turn into a cycle of restarts. A damaged radio or missing power still needs
+physical attention; a restart does not repair an antenna, wiring or battery.
+
+| Recovery setting | Behavior |
+| --- | --- |
+| Application watchdog | 45-second timeout; fed after a completed main-loop pass, not by a timer or received packet. |
+| Modem checks | Three failed stable-register checks before declaring a local radio fault. |
+| Radio retry | Three attempts spaced 10 seconds apart, then one attempt per 5 minutes while the fault remains. |
+| Planned automatic reboot | At least 120 seconds of uptime and a successfully persisted recovery record are required. |
+| Repeated automatic faults | After two consecutive recorded automatic resets, stop requesting further application-controlled resets and keep diagnostics/retries available where the program can run. |
+| Budget recovery | Ten minutes of healthy main-loop progress and verified radio operation clears the fault streak. |
+
+The watchdog subscription and recovery record do not remove existing ESP32 SDK,
+interrupt or RTC watchdog protections. Those protections and hardware/panic
+resets can act independently of the application's planned-reboot limit. Firmware
+configuration/security failures remain fail-closed; recovery never bypasses keys
+or clears authentication state to make a node appear healthy.
+
+NODE_1 bounds its caller's wait for an HTTP worker result to 15 seconds while
+continuing radio service. A late result retains its worker-owned memory until
+completion and is not treated as report delivery by the abandoned caller. A
+worker that remains stuck for 90 seconds is a local recovery fault, subject to
+the same reboot grace and persistent budget. Normal HTTP errors, router
+disconnection and server downtime retain reports for retry without requesting
+a reboot.
+
+Saved local reports remain in the 16-slot flash-backed outbox with their original
+message IDs. Saved gateway inbox records and authentication counters also remain
+intact. After boot, the normal delivery process resumes. An unreceived field-node
+report is retried at the existing 15–20 second interval when a server route is
+available; without a route it stays saved and waits for reconnection. Retries
+stop for that delivery once a matching authenticated server **RECEIVED** receipt
+arrives. This receipt is separate from an administrator's final response. Lost
+receipts can cause retransmission of the same ID, which existing duplicate
+protection handles. No unreceived report is overwritten to make room for another.
+
+This preserves reports already accepted into persistent storage. It cannot
+promise to preserve an unsaved browser form, a failed flash write, or a frame
+that had not yet reached durable storage when power was lost. Retrying is not an
+unconditional delivery guarantee: power, a working mesh route, the gateway and
+the server must eventually be available.
+
+The admin node details show short **Recovery**, **Last restart**, **Auto restarts**
+and **Radio retries** fields. These are reported device readings, not commands
+issued by the server. Last restart is a reset reason rather than an invented
+wall-clock boot time. A first nonzero counter can be historical; a new restart
+badge requires an observed counter increase and a fresh reading. Stale or absent
+telemetry is not presented as a successful recovery. Older firmware remains
+compatible and shows no claimed recovery support until it reports the new fields.
+
+### Physical acceptance checks
+
+After deploying the website and uploading all matching boards without erasing
+NVS, use a designated test incident and confirm:
+
+1. The gateway and target report fresh heartbeats and Recovery information.
+2. With the server route unavailable, a valid report is saved locally and shown
+   as pending, with no server-success message and no outage-driven reboot.
+3. A normal reset retains the same report ID. Restoring the route delivers one
+   server incident; its matching RECEIVED receipt stops further SOS retries.
+4. A controlled test-build application stall triggers the watchdog. The new
+   heartbeat identifies the watchdog reset and saved delivery resumes. Do not
+   inject a stall or disconnect wiring on an operational emergency node.
+5. A controlled modem startup fault exercises spaced recovery attempts and the
+   restart limit while retaining the saved report and usable diagnostics.
+6. An administrator can still request and receive signed confirmation of a
+   manual restart; automatic recovery does not invent that manual confirmation.
+
+Record actual boot logs, report IDs, server receipt and admin screenshots. Host
+simulations, PHP tests and firmware compilation do not replace these board tests.
+
+Host-side regression checks from the Laragon repository root:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_node_recovery.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_gateway_http_recovery.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_recovery_heartbeat.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_field_delivery.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_gateway_inbox.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Arduino/test_remote_restart.ps1
+```
+
+The recovery harness checks fault budgets, flash failures, timer rollover,
+watchdog ownership/configuration and the authenticated heartbeat frame budget.
+The delivery harnesses check retained reports, receipt/response handling and
+manual signed restart compatibility. They use synthetic keys and flash/clock
+services, not an operational node or the live emergency database.
+
 ## Control path and replay protection
 
 The administrator's authenticated, CSRF-protected POST queues a targeted command

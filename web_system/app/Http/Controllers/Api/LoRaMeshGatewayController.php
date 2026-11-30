@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IncidentReport;
 use App\Models\LoraNodeState;
 use App\Support\LoraMeshNodeDirectory;
+use App\Support\LoraRecoveryTelemetry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,7 @@ class LoRaMeshGatewayController extends Controller
             'radio_auth' => ['nullable', 'in:hmac-sha256-v2'],
             'restart_protocol' => ['nullable', 'in:signed-restart-v1'],
             'received_age_ms' => ['nullable', 'integer', 'between:0,30000'],
+            ...LoraRecoveryTelemetry::rules(),
         ]);
 
         $nodeId = strtoupper(trim($validated['node_id']));
@@ -122,6 +124,7 @@ class LoRaMeshGatewayController extends Controller
                 'radio_auth' => $validated['radio_auth'] ?? null,
                 'guard_reported_at' => isset($validated['radio_auth']) ? now() : null,
                 'restart_protocol' => $validated['restart_protocol'] ?? null,
+                ...LoraRecoveryTelemetry::attributes($validated, $previous, now()->subMilliseconds((int) ($validated['received_age_ms'] ?? 0))),
             ]
         );
 

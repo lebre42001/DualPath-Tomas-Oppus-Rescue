@@ -27,6 +27,13 @@ class LoraNodeState extends Model
         'radio_auth',
         'guard_reported_at',
         'restart_protocol',
+        'recovery_protocol',
+        'recovery_state',
+        'reset_reason',
+        'recovery_count',
+        'radio_recovery_count',
+        'recovery_reported_at',
+        'recovery_observed_at',
     ];
 
     protected function casts(): array
@@ -40,6 +47,10 @@ class LoraNodeState extends Model
             'blocked_submissions' => 'integer',
             'radio_rejections' => 'integer',
             'guard_reported_at' => 'datetime',
+            'recovery_count' => 'integer',
+            'radio_recovery_count' => 'integer',
+            'recovery_reported_at' => 'datetime',
+            'recovery_observed_at' => 'datetime',
         ];
     }
 }

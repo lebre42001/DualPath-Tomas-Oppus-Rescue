@@ -52,6 +52,7 @@
 #include "report_responses.h"
 #include "ack_recovery.h"
 #include "remote_restart.h"
+#include "node_watchdog.h"
 
 // =====================================================
 // CHANGE ONLY THIS FOR EACH FIELD NODE
@@ -117,6 +118,9 @@ WebServer localServer(80);
 DNSServer dnsServer;
 const byte LOCAL_DNS_PORT = 53;
 Preferences prefs;
+Preferences recoveryPrefs;
+NodeRecovery::Policy autoRecovery;
+NodeRecovery::MainWatchdog mainWatchdog;
 RemoteRestart::Target remoteRestart;
 ReportOutbox localOutbox;
 LocalResponses localResponses(NODE_NUMBER);
@@ -442,7 +446,7 @@ int activePeerCount() {
 
 bool hasFreshLoRaPeer() {
   // Only direct radio discoveries count; the server's active-node total does not.
-  return activePeerCount() > 0;
+  return radioInitialized && activePeerCount() > 0;
 }
 
 String peerCsv(bool includeRssi = false) {
@@ -471,6 +475,7 @@ void markLoRaActivity() {
 }
 
 bool sendLoRaPacket(String payload) {
+  if (!radioInitialized) return false;
   const bool queued = meshSecurityReady && meshCompact(payload).length()+34<=255 && meshRadio.enqueue(payload,millis());
   if (!queued) Serial.println("[LORA] Radio queue full or packet exceeds authenticated frame budget; durable SOS will retry.");
   return queued;
@@ -639,6 +644,7 @@ void sendHeartbeatIfNeeded() {
   // Distance is mutable routing metadata, after the existing guard fields.
   packet += "|" + String(serverRouteAvailable() ? gatewayHopCount : 0);
   packet += "|SR1";
+  packet += "|" + autoRecovery.snapshot().token();
   sendLoRaPacket(packet);
 }
 
@@ -680,6 +686,8 @@ void handleHeartbeat(String packet) {
   if (getField(packet, 13).length()) forwarded += "|" + getField(packet, 11) + "|" + getField(packet, 12) + "|" + getField(packet, 13);
   if (distance.length()) forwarded += "|" + String(gatewayHopCount);
   if (getField(packet,15)=="SR1") forwarded += "|SR1";
+  NodeRecovery::Snapshot recovery;
+  if (getField(packet,15)=="SR1" && NodeRecovery::decode(getField(packet,16), recovery)) forwarded += "|" + recovery.token();
 
   sendLoRaPacket(forwarded);
 }
@@ -1164,6 +1172,7 @@ void handleLocalStatus() {
   json += AksyResRadio::statusFields();
   json += meshRadio.statusFields();
   json += meshRadioPort.statusFields();
+  json += autoRecovery.snapshot().json() + ",";
   json += reportGuardStatus((uint32_t)localServer.client().remoteIP());
   json += "\"battery\":\"" + measuredBatteryVoltage() + "\",";
   json += "\"round_trip_ms\":" + (lastRoundTripMs < 0 ? String("null") : String(lastRoundTripMs)) + ",";
@@ -1311,6 +1320,36 @@ void retrySavedResponseCleanupIfNeeded() {
 // SETUP / LOOP
 // =====================================================
 
+bool initializeRadio() {
+  meshRadio.radioReset(millis());
+  const bool chipFound = LoRa.begin(LORA_FREQUENCY);
+  const bool ready = chipFound && AksyResRadio::configure(LoRa, meshRadioPort);
+  if (ready) LoRa.receive();
+  else if (chipFound) LoRa.sleep();
+  radioInitialized = ready;
+  autoRecovery.radioResult(ready, millis());
+  Serial.println(ready ? "[RECOVERY] Radio ready; saved reports retained." : "[RECOVERY] Radio unavailable; portal stays open, bounded hardware retries pending.");
+  return ready;
+}
+
+void serviceAutomaticRecovery() {
+  if (radioInitialized && !meshRadio.busy() && autoRecovery.checkDue(millis())) {
+    autoRecovery.checked(NodeRecovery::registersHealthy(meshRadioPort), millis());
+    if (!autoRecovery.radioReady()) radioInitialized = false;
+  }
+  if (!radioInitialized && autoRecovery.retryDue(millis())) {
+    autoRecovery.retryStarted(millis()); initializeRadio();
+  }
+  if (autoRecovery.prepareRadioReboot(millis())) ESP.restart();
+}
+
+void completedMainPass() {
+  autoRecovery.completedPass(millis());
+  if (!autoRecovery.automaticAllowed()) { if (!mainWatchdog.stopOwned()) autoRecovery.watchdogFailed(); }
+  else if (!mainWatchdog.active() && !mainWatchdog.begin()) autoRecovery.watchdogFailed();
+  if (!mainWatchdog.completedPass()) autoRecovery.watchdogFailed();
+}
+
 void setup() {
   initializeLedIndicators();
   Serial.begin(115200);
@@ -1380,30 +1419,20 @@ void setup() {
   localServer.onNotFound(redirectToLocalDashboard);
   localServer.begin();
 
+  autoRecovery.begin(recoveryPrefs, NodeRecovery::resetReason(), millis(), recoveryPrefs.begin("aksyr-recover", false));
+  if (autoRecovery.automaticAllowed() && !mainWatchdog.begin()) autoRecovery.watchdogFailed();
+
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_SS);
   LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
   LoRa.setSPIFrequency(AksyResRadio::spiFrequency);
   meshRadioPort.begin(LORA_SS);
 
-  const bool chipFound = LoRa.begin(LORA_FREQUENCY);
-  const bool profileReady = chipFound && AksyResRadio::configure(LoRa, meshRadioPort);
+  const bool profileReady = initializeRadio();
   Serial.println("[RADIO STARTUP] " + AksyResRadio::startupRegisters(meshRadioPort));
-  if (!profileReady) {
-    if (chipFound) LoRa.sleep();
-    Serial.println(chipFound ? "ERROR: LoRa register verification failed; radio disabled, saved reports retained." :
-      "ERROR: LoRa chip not detected. Check 3.3 V, common GND and NSS=5 SCK=18 MISO=19 MOSI=23 RESET=27 DIO0=26.");
-    while (true) {
-      dnsServer.processNextRequest();
-      localServer.handleClient();
-      updateLedIndicators();
-      delay(2);
-    }
-  }
 
   meshRadio.begin(esp_random());
   peerDiscovery.begin(millis(),NODE_NUMBER,esp_random());
-  LoRa.receive();
-  radioInitialized = true;
+  if (profileReady) LoRa.receive();
   Serial.println("[RADIO] " + AksyResRadio::summary());
   Serial.println("[PORTAL] field-portal-20261105");
 
@@ -1418,6 +1447,10 @@ void setup() {
 
 void loop() {
   dnsServer.processNextRequest();
+  serviceAutomaticRecovery();
+  if (!radioInitialized) {
+    localServer.handleClient(); updateLedIndicators(); completedMainPass(); delay(2); return;
+  }
   meshRadio.tick(millis());
   handleIncomingLoRa();
   localServer.handleClient();
@@ -1457,5 +1490,6 @@ void loop() {
   // No preferences/outbox/security counter is erased by this operation.
   if(remoteRestart.restartDue(millis())&&!meshRadio.busy())ESP.restart();
 
+  completedMainPass();
   delay(2);
 }

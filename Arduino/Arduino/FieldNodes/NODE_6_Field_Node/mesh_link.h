@@ -26,6 +26,12 @@ public:
   uint32_t transmitted=0,failed=0,deferred=0,cadTimeouts=0,dropped=0,expired=0,coalesced=0;
   explicit Pump(Port& port,void(*sent)(const String&)=nullptr):port_(port),sent_(sent){}
   void begin(uint32_t seed,uint32_t now=millis()){rng_=seed?seed:0xa5f019d3;cooldown_=now;}
+  // Hardware reinitialization must not erase queued/active authenticated work.
+  // The origin outbox/gateway inbox also retain their normal durable retries.
+  void radioReset(uint32_t now){
+    if(state_==Tx){restore(active_,now,250);active_=Item{};}
+    state_=Idle;selected_=-1;cooldown_=now+250;
+  }
   bool busy()const{return state_!=Idle;}
   int depth()const{int n=state_==Tx?1:0;for(const auto& item:items_)if(item.used)++n;return n;}
   bool finalAckPending()const{

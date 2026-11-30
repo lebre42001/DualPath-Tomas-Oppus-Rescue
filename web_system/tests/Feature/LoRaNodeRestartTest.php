@@ -238,7 +238,7 @@ class LoRaNodeRestartTest extends TestCase
         $directory = fn () => app(LoraMeshNodeDirectory::class)->all()->keyBy('sender_id');
         $this->assertTrue($directory()['NODE_2']['restart_available']);
         $this->assertFalse($directory()['NODE_3']['restart_available']);
-        $this->assertStringContainsString('Upload', $directory()['NODE_3']['restart_disabled_reason']);
+        $this->assertSame('Waiting for node update.', $directory()['NODE_3']['restart_disabled_reason']);
         $command = $this->queued();
         $row = $directory()['NODE_2'];
         $this->assertSame('REACHABLE', $row['status']);

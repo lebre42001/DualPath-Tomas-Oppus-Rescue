@@ -120,6 +120,7 @@ class LoraMeshNodeDirectory
                     'guard_boot' => $state?->guard_boot,
                     'radio_auth' => $state?->radio_auth,
                     'guard_reported_at' => $state?->guard_reported_at,
+                    'recovery' => LoraRecoveryTelemetry::summary($state),
                     'restart_command' => $restartCommand === null ? null : $restartService->summary($restartCommand),
                     'restart_available' => $restartDisabledReason === null,
                     'restart_disabled_reason' => $restartDisabledReason,

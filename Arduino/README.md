@@ -5,6 +5,12 @@ admin LoRa Mesh Restart action, capability checks, signed targeted commands,
 post-boot confirmation, retained pending reports, and the required physical
 firmware uploads for NODE_1 through NODE_10.
 
+**Automatic recovery:** the same guide covers the application watchdog, bounded
+radio recovery, saved-report retries and the admin Recovery indicator. Upload
+the matching firmware to every active board; a website deployment cannot install
+the watchdog on an ESP32. Missing heartbeat or weak signal alone does not trigger
+a restart.
+
 **Current report protection:** see [MESH_SECURITY.md](MESH_SECURITY.md) for
 confirmation, required accident landmark, sender/admin anti-spam indicators,
 separate report verification, private key provisioning and protocol-v2 upload

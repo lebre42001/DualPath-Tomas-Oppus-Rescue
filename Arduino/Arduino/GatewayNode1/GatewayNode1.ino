@@ -36,6 +36,7 @@
 #include "local_responses.h"
 #include "ack_recovery.h"
 #include "remote_restart.h"
+#include "node_watchdog.h"
 
 #if __has_include("arduino_secrets.h")
 #include "arduino_secrets.h"
@@ -80,6 +81,10 @@ WiFiClientSecure secureClient;
 WebServer localServer(80);
 DNSServer dnsServer;
 Preferences prefs;
+Preferences recoveryPrefs;
+NodeRecovery::Policy autoRecovery;
+NodeRecovery::MainWatchdog mainWatchdog;
+bool radioInitialized = false;
 RemoteRestart::Target gatewayRestart;
 ReportOutbox localOutbox;
 LocalResponses localResponses;
@@ -131,6 +136,9 @@ QueueHandle_t apiWorkQueue = nullptr;
 QueueHandle_t apiResultQueue = nullptr;
 bool apiRequestBusy = false;
 bool apiWorkerReady = false;
+GatewayApiWork* abandonedApiWork = nullptr;
+uint32_t activeApiStartedMs = 0, lastWorkerStartMs = 0;
+uint8_t workerStartAttempts = 0;
 uint32_t apiRequestSequence = 0;
 unsigned long lastApiFinishedMs = 0;
 int lastApiStatusCode = 0;
@@ -318,6 +326,7 @@ void updatePeer(const String& nodeId, int rssi) {
 }
 
 bool hasFreshLoRaPeer() {
+  if (!radioInitialized) return false;
   const unsigned long now = millis();
   for (int index = 0; index < MAX_PEERS; index++) {
     if (peers[index].nodeId.length() > 0 && now - peers[index].lastSeenMs <= PEER_TIMEOUT_MS) return true;
@@ -399,11 +408,16 @@ void gatewayApiWorker(void*) {
 }
 
 bool startGatewayApiWorker() {
+  lastWorkerStartMs = millis();
+  if (workerStartAttempts < 3) ++workerStartAttempts;
   apiWorkQueue = xQueueCreate(1, sizeof(GatewayApiWork*));
   apiResultQueue = xQueueCreate(1, sizeof(GatewayApiWork*));
-  if (!apiWorkQueue || !apiResultQueue) return false;
-  return xTaskCreatePinnedToCore(gatewayApiWorker, "gateway-http", 16384,
-    nullptr, 1, nullptr, 0) == pdPASS;
+  if (apiWorkQueue && apiResultQueue && xTaskCreatePinnedToCore(gatewayApiWorker, "gateway-http", 16384,
+      nullptr, 1, nullptr, 0) == pdPASS) return true;
+  if (apiWorkQueue) vQueueDelete(apiWorkQueue);
+  if (apiResultQueue) vQueueDelete(apiResultQueue);
+  apiWorkQueue = apiResultQueue = nullptr;
+  return false;
 }
 
 bool requestApi(const String& method, const String& path, const String& body, String& responseBody) {
@@ -417,12 +431,21 @@ bool requestApi(const String& method, const String& path, const String& body, St
   work->method = method; work->path = path; work->body = body;
   if (xQueueSend(apiWorkQueue, &work, 0) != pdTRUE) { delete work; return false; }
   apiRequestBusy = true;
+  activeApiStartedMs = millis();
   ++apiRequestSequence;
   GatewayApiWork* completed = nullptr;
   while (xQueueReceive(apiResultQueue, &completed, 0) != pdTRUE) {
     // Only this task touches LoRa, peer state, security counters and NVS.
     // Incoming SOS is durably queued, never recursively sent over HTTPS here.
     serviceGatewayRadio();
+    if (NodeRecovery::callerExpired(millis(), activeApiStartedMs)) {
+      // The worker still owns this pointer. Never free/cancel it underneath an
+      // HTTP/TLS call; late completion is collected by the main loop instead.
+      abandonedApiWork = work;
+      lastApiFinishedMs = millis(); lastApiStatusCode = -1;
+      gatewayStatus = "Server request delayed; saved reports retained";
+      return false;
+    }
     delay(2);
   }
   apiRequestBusy = false;
@@ -539,6 +562,7 @@ void markLoRaActivity() {
 }
 
 bool sendLoRaPacket(const String& payload) {
+  if (!radioInitialized) return false;
   const uint8_t copies=payload.startsWith("ACK|")&&getField(payload,4)!="RECEIVED"?3:1;
   const bool queued=meshSecurityReady&&meshCompact(payload).length()+34<=255&&meshRadio.enqueue(payload,millis(),copies);
   if(!queued)Serial.println("[LORA] Radio queue full or authenticated packet too large; pending server ACK/SOS remains retryable.");
@@ -599,6 +623,7 @@ String gatewayHeartbeatBody() {
   body += "\"hop\":0,\"ttl\":0,\"packet_type\":\"HB\"";
   body += ",\"blocked_submissions\":" + String(reportBlocked) + ",\"radio_rejections\":" + String(meshInvalidFrames) + ",\"guard_boot\":\"" + meshField(reportGuardHeartbeat(), 3) + "\",\"radio_auth\":\"hmac-sha256-v2\"";
   body += ",\"restart_protocol\":\"signed-restart-v1\"";
+  body += "," + autoRecovery.snapshot().json();
   body += "}";
   return body;
 }
@@ -806,6 +831,7 @@ void handleLocalStatus() {
   json += AksyResRadio::statusFields();
   json += meshRadio.statusFields();
   json += meshRadioPort.statusFields();
+  json += autoRecovery.snapshot().json() + ",\"radio_ready\":" + String(radioInitialized ? "true" : "false") + ",";
   json += reportGuardStatus((uint32_t)localServer.client().remoteIP());
   json += "\"node_id\":\"NODE_1\",";
   json += "\"server_base_url\":\"" + jsonEscape(SERVER_BASE_URL) + "\",";
@@ -1026,6 +1052,8 @@ String heartbeatBodyForPacket(const String& packet, int rssi, float snr) {
   body += "\"radio_rejections\":" + String(getField(packet, 12).toInt()) + ",";
   body += "\"guard_boot\":\"" + jsonEscape(getField(packet, 13)) + "\",";
   if(getField(packet,15)=="SR1")body += "\"restart_protocol\":\"signed-restart-v1\",";
+  NodeRecovery::Snapshot recovery;
+  if (getField(packet,15)=="SR1" && NodeRecovery::decode(getField(packet,16), recovery)) body += recovery.json() + ",";
   body += "\"radio_auth\":\"hmac-sha256-v2\",";
   body += "\"packet_type\":\"HB\"";
   body += "}";
@@ -1170,6 +1198,7 @@ void forwardQueuedProbeIfNeeded() {
 
 void serviceGatewayRadio() {
   dnsServer.processNextRequest();
+  if (!radioInitialized) { updateLedIndicators(); return; }
   meshRadio.tick(millis());
   handleIncomingLoRa();
   sendGatewayBeaconIfNeeded();
@@ -1261,6 +1290,51 @@ void connectRouter() {
   gatewayStatus = "Connecting router; LoRa receiver remains active";
 }
 
+bool initializeRadio() {
+  meshRadio.radioReset(millis());
+  const bool chipFound = LoRa.begin(LORA_FREQUENCY);
+  const bool ready = chipFound && AksyResRadio::configure(LoRa, meshRadioPort);
+  if (ready) LoRa.receive();
+  else if (chipFound) LoRa.sleep();
+  radioInitialized = ready;
+  autoRecovery.radioResult(ready, millis());
+  Serial.println(ready ? "[RECOVERY] Radio ready; saved reports retained." : "[RECOVERY] Radio unavailable; portal and server diagnostics stay open.");
+  return ready;
+}
+
+void collectLateApiResult() {
+  if (!abandonedApiWork) return;
+  GatewayApiWork* completed = nullptr;
+  if (xQueueReceive(apiResultQueue, &completed, 0) != pdTRUE) return;
+  // The worker has relinquished ownership through its result queue. A late
+  // result never acknowledges/discards a durable report on the caller's behalf.
+  delete completed; abandonedApiWork = nullptr; apiRequestBusy = false;
+  lastApiFinishedMs = millis();
+}
+
+void serviceAutomaticRecovery() {
+  if (radioInitialized && !meshRadio.busy() && autoRecovery.checkDue(millis())) {
+    autoRecovery.checked(NodeRecovery::registersHealthy(meshRadioPort), millis());
+    if (!autoRecovery.radioReady()) radioInitialized = false;
+  }
+  if (!radioInitialized && autoRecovery.retryDue(millis())) {
+    autoRecovery.retryStarted(millis()); initializeRadio();
+  }
+  collectLateApiResult();
+  if (!apiWorkerReady && uint32_t(millis() - lastWorkerStartMs) >= (workerStartAttempts < 3 ? 10000 : 300000))
+    apiWorkerReady = startGatewayApiWorker();
+  const bool workerFault = (!apiWorkerReady && workerStartAttempts >= 3) || NodeRecovery::workerStalled(millis(), apiRequestBusy, activeApiStartedMs);
+  autoRecovery.workerFault(workerFault);
+  if (autoRecovery.prepareRadioReboot(millis()) || autoRecovery.prepareWorkerReboot(millis())) ESP.restart();
+}
+
+void completedMainPass() {
+  autoRecovery.completedPass(millis());
+  if (!autoRecovery.automaticAllowed()) { if (!mainWatchdog.stopOwned()) autoRecovery.watchdogFailed(); }
+  else if (!mainWatchdog.active() && !mainWatchdog.begin()) autoRecovery.watchdogFailed();
+  if (!mainWatchdog.completedPass()) autoRecovery.watchdogFailed();
+}
+
 void setup() {
   initializeLedIndicators();
   Serial.begin(115200);
@@ -1317,26 +1391,18 @@ void setup() {
   startCaptivePortal();
   connectRouter();
 
+  autoRecovery.begin(recoveryPrefs, NodeRecovery::resetReason(), millis(), recoveryPrefs.begin("aksyr-recover", false));
+  if (autoRecovery.automaticAllowed() && !mainWatchdog.begin()) autoRecovery.watchdogFailed();
+
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_SS);
   LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
   LoRa.setSPIFrequency(AksyResRadio::spiFrequency);
   meshRadioPort.begin(LORA_SS);
-  const bool chipFound = LoRa.begin(LORA_FREQUENCY);
-  const bool profileReady = chipFound && AksyResRadio::configure(LoRa, meshRadioPort);
+  const bool profileReady = initializeRadio();
   Serial.println("[RADIO STARTUP] " + AksyResRadio::startupRegisters(meshRadioPort));
-  if (!profileReady) {
-    if (chipFound) LoRa.sleep();
-    Serial.println(chipFound ? "ERROR: LoRa register verification failed; radio disabled, saved reports retained." :
-      "ERROR: LoRa chip not detected. Check 3.3 V, common GND and NSS/SCK/MISO/MOSI/RESET wiring.");
-    while (true) {
-      updateLedIndicators();
-      delay(2);
-    }
-  }
-
   meshRadio.begin(esp_random());
   gatewayBeaconBoot=String(esp_random(),HEX);
-  LoRa.receive();
+  if (profileReady) LoRa.receive();
   Serial.println("[RADIO] " + AksyResRadio::summary());
   apiWorkerReady = startGatewayApiWorker();
   if (!apiWorkerReady) Serial.println("ERROR: Could not start HTTP worker; SOS remains queued.");
@@ -1346,6 +1412,7 @@ void setup() {
 void loop() {
   dnsServer.processNextRequest();
   localServer.handleClient();
+  serviceAutomaticRecovery();
 
   connectRouter();
   serviceGatewayRadio();
@@ -1379,5 +1446,6 @@ void loop() {
   const String restartReceipt=gatewayRestart.dueReceipt(millis());
   if(restartReceipt.length()&&(!gatewayRestart.armed||!gatewayRestart.guardStarted()))rememberRestartReceipt(restartReceipt);
   if(gatewayRestart.restartDue(millis())&&restartCommandFresh(1)&&!apiRequestBusy&&!meshRadio.busy())ESP.restart();
+  completedMainPass();
   delay(2);
 }

@@ -48,6 +48,7 @@ bool rememberRestartReceipt(const String&){return false;}
 void pollRemoteRestartIfNeeded(){}void postRemoteRestartReceiptsIfNeeded(){}
 void delay(uint32_t ms){fakeClock+=ms;}
 void connectRouter(){} void serviceGatewayRadio(){++radioCalls;} void markLoRaActivity(){}
+void serviceAutomaticRecovery(){} void completedMainPass(){}
 String getField(const String& value,int n){return LocalResponses::field(value,n);}
 String urlEncode(const String& value){return value;}
 bool serverRouteAvailable(){return true;}

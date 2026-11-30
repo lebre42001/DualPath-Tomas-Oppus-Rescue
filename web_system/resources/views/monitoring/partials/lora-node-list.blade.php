@@ -28,6 +28,7 @@
                 $searchText = strtolower(implode(' ', [
                     $node['node_name'], $node['sender_id'], $node['role'] ?? '', $node['location_label'],
                     $node['route'] ?? '', $node['gateway_id'] ?? '', $node['status'] ?? '',
+                    $node['recovery']['label'] ?? '',
                 ]));
                 $coordinates = $node['latitude'] !== null && $node['longitude'] !== null
                     ? number_format($node['latitude'], 6).', '.number_format($node['longitude'], 6)
@@ -52,6 +53,7 @@
                         @if ($customName)<small>{{ $node['node_name'] }}</small>
                         @elseif ($node['is_gateway'])<small>Gateway</small>@endif
                         @if (auth()->user()?->is_admin && !empty($node['restart_command']))<small class="lora-node-restart-state">{{ $node['restart_command']['label'] }}</small>@endif
+                        @if (auth()->user()?->is_admin && !empty($node['recovery']['badge']))<small><span class="tag {{ $node['recovery']['tone'] }} lora-telemetry-badge" data-node-recovery="{{ $node['sender_id'] }}" title="{{ $node['recovery']['badge_title'] }}">{{ $node['recovery']['badge'] }}</span></small>@endif
                     </span>
                     <span class="lora-node-status"><span class="tag {{ $tagClass }}" title="{{ $node['status_detail'] ?? '' }}">{{ $status }}</span></span>
                     <span class="lora-node-reading" title="{{ $node['last_seen']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') }}">
@@ -105,6 +107,10 @@
                         <div><dt>Signal (SNR)</dt><dd>{{ $node['gateway_snr'] !== null ? $node['gateway_snr'].' dB' : 'Not reported' }}</dd></div>
                         <div><dt>Timing sample</dt><dd>{{ $node['round_trip_measured_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') ?? 'Awaiting timing sample' }}</dd></div>
                         <div><dt>Battery voltage</dt><dd>{{ $node['battery'] ?: 'No voltage reading' }}</dd></div>
+                        <div><dt>Recovery</dt><dd>{{ $node['recovery']['label'] }}@if ($node['recovery']['reported'])<small class="lora-telemetry-old" title="Protection reported; connection shown separately. {{ $node['recovery']['reported_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') }}">{{ $node['recovery']['fresh'] ? 'Current reading' : 'Last reading (stale)' }}</small>@endif</dd></div>
+                        <div><dt>Last restart</dt><dd title="Reset reason reported by firmware; restart time is not measured.">{{ $node['recovery']['reset_reason'] }}</dd></div>
+                        <div><dt>Auto restarts</dt><dd title="Automatic recovery reboots recorded by this node, retained across restarts.">{{ $node['recovery']['auto_restarts'] !== null ? number_format($node['recovery']['auto_restarts']) : 'Not reported' }}</dd></div>
+                        <div><dt>Radio retries</dt><dd title="Radio recovery attempts since this boot; an attempt does not confirm a restored link.">{{ $node['recovery']['radio_retries'] !== null ? number_format($node['recovery']['radio_retries']) : 'Not reported' }}</dd></div>
                         <div><dt>Submission protection</dt><dd>@if ($node['blocked_submissions'] !== null){{ number_format($node['blocked_submissions']) }} blocked submission attempt(s) since this node restarted. A blocked repeat is not proof of a prank.@else Not reported by installed firmware @endif</dd></div>
                         <div><dt>Radio authentication</dt><dd>{{ $node['radio_auth'] === 'hmac-sha256-v2' ? 'Authenticated firmware v2' : 'Not reported by installed firmware' }}@if ($node['radio_rejections'] !== null) · {{ number_format($node['radio_rejections']) }} rejected frame(s) since restart @endif</dd></div>
                         <div><dt>Guard update</dt><dd>{{ $node['guard_reported_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') ?? 'Not yet reported' }}@if (! $node['recently_heard']) (stale)@endif</dd></div>

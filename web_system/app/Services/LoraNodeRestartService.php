@@ -41,6 +41,9 @@ class LoraNodeRestartService
         if ($command?->requested_at->greaterThan(now()->subSeconds(self::COOLDOWN_SECONDS))) {
             return 'Wait two minutes between restart requests for this node.';
         }
+        if ($state === null) {
+            return 'Waiting for node update.';
+        }
         if ($state?->restart_protocol !== self::PROTOCOL) {
             return 'Upload the updated restart firmware to this node first.';
         }
