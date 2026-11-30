@@ -3,7 +3,7 @@
 @section('title', 'LoRa Reports')
 @section('page_label', 'Field reports')
 @section('page_heading', 'LoRa Reports')
-@section('page_subheading', 'All reports received from the node network. Select a report to review and acknowledge it.')
+@section('page_subheading', 'Review reports.')
 
 @section('content')
     @php
@@ -13,9 +13,7 @@
     <section class="panel lora-report-history">
         <div class="panel-head">
             <div class="panel-heading">
-                <p class="panel-kicker">Saved LoRa reports</p>
-                <h2 class="panel-title">Node report history</h2>
-                <p class="section-copy">{{ $reportCounts['all'] }} saved reports. Open a row for the full description and admin actions.</p>
+                <h2 class="panel-title">Report history</h2>
             </div>
             <div class="action-row">
                 <a class="btn btn-secondary" href="{{ route('monitoring') }}">Live Monitoring</a>
@@ -33,10 +31,10 @@
 
         <form method="GET" action="{{ route('lora-reports.index') }}" class="lora-report-filters">
             <input type="hidden" name="scope" value="{{ $filters['scope'] }}">
-            <label>Search reports<input type="search" name="search" value="{{ $filters['search'] }}" placeholder="Report ID, message ID, or sender" maxlength="100"></label>
+            <label>Search<input type="search" name="search" value="{{ $filters['search'] }}" placeholder="ID or sender" maxlength="100"></label>
             <label>Node<select name="node"><option value="">All nodes</option>@foreach (range(1, 10) as $number)<option value="NODE_{{ $number }}" @selected($filters['node'] === 'NODE_'.$number)>Node {{ $number }}</option>@endforeach</select></label>
-            <label>Order<select name="sort"><option value="newest" @selected($filters['sort'] === 'newest')>Newest first</option><option value="oldest" @selected($filters['sort'] === 'oldest')>Oldest first</option></select></label>
-            <label>Rows per page<select name="per_page">@foreach ([5, 10, 25] as $size)<option value="{{ $size }}" @selected((int) $filters['per_page'] === $size)>{{ $size }}</option>@endforeach</select></label>
+            <label>Sort<select name="sort"><option value="newest" @selected($filters['sort'] === 'newest')>Newest</option><option value="oldest" @selected($filters['sort'] === 'oldest')>Oldest</option></select></label>
+            <label>Per page<select name="per_page">@foreach ([5, 10, 25] as $size)<option value="{{ $size }}" @selected((int) $filters['per_page'] === $size)>{{ $size }}</option>@endforeach</select></label>
             <button type="submit" class="btn btn-primary">Apply</button>
             <a href="{{ route('lora-reports.index') }}" class="btn btn-secondary">Reset</a>
         </form>
@@ -50,7 +48,7 @@
                     @endforeach
                 </details>
             @endif
-            <div class="lora-report-columns" aria-hidden="true"><span>Report / incident</span><span>Node</span><span>Sender</span><span>Received</span><span>Status</span><span></span></div>
+            <div class="lora-report-columns" aria-hidden="true"><span>Report</span><span>Node</span><span>Sender</span><span>Received</span><span>Status</span><span></span></div>
             @forelse ($reports as $report)
                 <article id="incident-report-{{ $report->id }}" class="lora-report-row" data-report-modal-row data-report-id="{{ $report->id }}"
                     data-report-title="{{ $report->report_code }} — {{ $report->incident_type }}" @if ($reviewReportId === $report->id) data-report-open-on-load @endif>
@@ -65,7 +63,7 @@
                     @include('lora-reports.partials.review', ['report' => $report])
                 </article>
             @empty
-                <div class="data-empty">No LoRa reports match these filters.</div>
+                <div class="data-empty">No reports found.</div>
             @endforelse
         </div>
 

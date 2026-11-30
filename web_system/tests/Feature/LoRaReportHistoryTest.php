@@ -40,7 +40,7 @@ class LoRaReportHistoryTest extends TestCase
         $this->actingAs($this->admin())->get(route('lora-reports.index'))
             ->assertOk()->assertViewHas('reports', fn ($reports) => $reports->total() === 12 && $reports->count() === 10)
             ->assertSee('LORA-HISTORY-12')->assertDontSee('LORA-HISTORY-2')
-            ->assertDontSee('ONLINE-ONLY-REPORT')->assertSee('Next')->assertSee('Rows per page')
+            ->assertDontSee('ONLINE-ONLY-REPORT')->assertSee('Next')->assertSee('Per page')
             ->assertSee('Report status toggle')->assertSee('data-report-modal-trigger', false)
             ->assertSee('lora-review-detail', false)
             ->assertSee('Description analysis and severity review')->assertSee('Admin response')->assertSee('Verify report authenticity')
