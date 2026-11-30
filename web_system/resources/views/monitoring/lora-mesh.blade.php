@@ -1,23 +1,23 @@
 @extends('layouts.app')
 
-@section('title', 'LoRa Mesh Monitor')
-@section('page_label', 'Field Network')
-@section('page_heading', 'LoRa Mesh Monitor')
-@section('page_subheading', 'Live node health and radio telemetry.')
+@section('title', 'LoRa Nodes')
+@section('page_label', 'Monitoring')
+@section('page_heading', 'LoRa Nodes')
+@section('page_subheading', 'Live status')
 
 @section('content')
     <section class="panel lora-mesh-panel">
         <div class="panel-head lora-mesh-toolbar">
             <div class="panel-heading">
-                <h2 class="panel-title">Mesh nodes</h2>
+                <h2 class="panel-title">Node status</h2>
                 <div class="lora-mesh-refresh-status">
                     <span data-lora-refresh-state role="status" aria-live="polite">Connecting</span>
-                    <span>Checked <time data-lora-last-checked>—</time></span>
+                    <span>Updated <time data-lora-last-checked>—</time></span>
                 </div>
             </div>
             <div class="lora-mesh-actions">
                 @if (auth()->user()?->is_admin)
-                    <a href="{{ route('admin.node-locations.index') }}" class="btn btn-secondary">Node locations</a>
+                    <a href="{{ route('admin.node-locations.index') }}" class="btn btn-secondary">Locations</a>
                 @endif
                 <a href="{{ route('lora-reports.index') }}" class="btn btn-primary">LoRa reports</a>
                 <a href="{{ route('monitoring') }}" class="btn btn-secondary">Live Monitoring</a>
@@ -26,17 +26,20 @@
         </div>
         <div class="lora-mesh-tools">
             <label class="lora-node-search">
-                <span class="sr-only">Find a node</span>
-                <input type="search" data-lora-search placeholder="Search node, status, route or location" autocomplete="off">
+                <span class="sr-only">Search nodes, status, route or location</span>
+                <input type="search" data-lora-search placeholder="Search nodes" autocomplete="off">
             </label>
             <details class="lora-mesh-guide">
-                <summary>Status &amp; telemetry guide</summary>
+                <summary>Quick guide</summary>
                 <div>
-                    <p><strong>Reachable:</strong> a heartbeat or SOS arrived within 30 seconds. <strong>Unreachable:</strong> no heartbeat for over 30 seconds. <strong>Waiting:</strong> recently detected by a connected peer, awaiting this node's heartbeat. <strong>Unavailable:</strong> no heartbeat yet, or none for over 2 minutes, with no recent discovery. Silence cannot confirm whether a node is powered off.</p>
-                    <p><strong>Delay (RTT):</strong> a measured trip to the website and back, including LoRa relays. Samples expire after 120 seconds. It is not upload speed or one-way delivery time.</p>
-                    <p><strong>Battery:</strong> measured voltage only. A missing reading may need sensor/divider wiring or enabled firmware; no battery percentage is inferred. Signal shows the last received RSSI; SNR and sample times are in each node's details.</p>
-                    <p>Updates run every 5 seconds and pause while this tab is hidden.</p>
-                    @if (auth()->user()?->is_admin)<p><strong>Restart:</strong> expand a node for its Restart button. Updated firmware and a recent connection are required. Queued is not confirmation that the node restarted; wait for its signed reboot confirmation.</p>@endif
+                    <p><strong>Reachable:</strong> heartbeat or SOS within 30 sec. <strong>Unreachable:</strong> no heartbeat for over 30 sec, up to 2 min.</p>
+                    <p><strong>Waiting:</strong> detected by a peer; awaiting heartbeat. <strong>Unavailable:</strong> no heartbeat yet or over 2 min old, without recent discovery. This does not confirm power-off.</p>
+                    <p><strong>Delay (RTT):</strong> round trip through LoRa and the website. Lower is faster; expires after 120 sec. Not upload speed.</p>
+                    <p><strong>Signal (RSSI):</strong> last hop at the gateway. Less negative is stronger: -47 dBm is stronger than -110 dBm. Bands are estimates; check SNR and route in node details.</p>
+                    <p><strong>Last reading:</strong> historical data. <strong>Expired:</strong> RTT over 120 sec old. <strong>—:</strong> no reading.</p>
+                    <p><strong>Battery:</strong> measured voltage, not percentage. Missing data may need sensor wiring or firmware support.</p>
+                    <p><strong>Updates:</strong> every 5 sec; paused in hidden tabs.</p>
+                    @if (auth()->user()?->is_admin)<p><strong>Restart:</strong> open a node's details. Requires updated firmware and a recent connection. Queued does not mean restarted; wait for signed confirmation.</p>@endif
                 </div>
             </details>
         </div>
@@ -107,11 +110,13 @@
                         if (node.dataset.nodeId === focusedNode) (focusRestart ? node.querySelector('[data-node-restart]:not(:disabled)') || node.querySelector('summary') : node.querySelector('summary'))?.focus({ preventScroll: true });
                     });
                     lastChecked.textContent = new Date().toLocaleTimeString();
-                    refreshState.textContent = 'Live · refreshes every 5 sec';
+                    refreshState.textContent = 'Live';
+                    refreshState.title = 'Updates every 5 seconds';
                     refreshState.dataset.state = 'live';
                     applySearch();
                 } catch (error) {
-                    refreshState.textContent = 'Refresh failed · showing previous data';
+                    refreshState.textContent = 'Update failed';
+                    refreshState.title = 'Showing previous data';
                     refreshState.dataset.state = 'error';
                 } finally {
                     list.setAttribute('aria-busy', 'false');

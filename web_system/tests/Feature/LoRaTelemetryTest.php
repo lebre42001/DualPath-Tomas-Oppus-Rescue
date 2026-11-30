@@ -118,7 +118,7 @@ class LoRaTelemetryTest extends TestCase
             ]);
         }
         $this->actingAs($admin)->get('/monitoring/lora-mesh')->assertOk()
-            ->assertSee('RTT and radio signal legend')->assertSee('Less negative dBm = stronger')
+            ->assertSee('RTT and radio signal legend')->assertSee('Signal (RSSI)')
             ->assertSee('data-rtt-quality="Fast"', false)->assertSee('data-rtt-quality="Moderate"', false)
             ->assertSee('data-rtt-quality="Slow"', false)->assertSee('data-signal-quality="Strong"', false)
             ->assertSee('data-signal-quality="Fair"', false)->assertSee('data-signal-quality="Weak"', false);

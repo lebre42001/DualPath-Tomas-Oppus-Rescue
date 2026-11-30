@@ -12,7 +12,7 @@
             <strong class="lora-gateway-state" title="{{ $gatewayNode['status_detail'] ?? '' }}">{{ $gatewayNode['status'] ?? 'UNAVAILABLE' }}</strong>
         </article>
         <article class="summary-card">
-            <span>Latest packet</span>
+            <span>Last packet</span>
             <strong class="lora-latest-packet" title="{{ $latestNodeUpdate?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') }}">{{ $latestNodeUpdate?->diffForHumans() ?? 'None yet' }}</strong>
         </article>
     </div>
@@ -20,7 +20,7 @@
     @include('monitoring.partials.lora-telemetry-legend')
 
     <div class="lora-node-columns" aria-hidden="true">
-        <span>Node</span><span>Status</span><span>Last seen</span><span>Battery</span><span>Delay (RTT)</span><span>Radio signal</span><span></span>
+        <span>Node</span><span>Status</span><span>Last seen</span><span>Battery</span><span>Delay (RTT)</span><span>Signal (RSSI)</span><span></span>
     </div>
     <div class="lora-node-grid">
         @forelse ($loraNodes as $node)
@@ -73,7 +73,7 @@
                         @endif
                     </span>
                     <span class="lora-node-reading" title="Last received RSSI{{ ($node['radio_signal_measured_at'] ?? null) ? ' · '.$node['radio_signal_measured_at']->timezone(config('app.timezone'))->format('M j, Y g:i:s A') : '' }}">
-                        <span class="lora-node-cell-label">Radio signal</span>{{ $node['gateway_rssi'] !== null ? $node['gateway_rssi'].' dBm' : '—' }}
+                        <span class="lora-node-cell-label">Signal (RSSI)</span>{{ $node['gateway_rssi'] !== null ? $node['gateway_rssi'].' dBm' : '—' }}
                         @if ($signalBand)<span class="tag {{ $signalBand['tone'] }} lora-telemetry-badge" data-signal-quality="{{ $signalBand['label'] }}">{{ $signalBand['label'] }}</span>
                         @elseif ($node['gateway_rssi'] !== null)<small class="lora-telemetry-old">{{ ($node['radio_signal_fresh'] ?? false) ? 'Not rated' : 'Last reading' }}</small>@endif
                     </span>
@@ -84,8 +84,8 @@
                     @if (auth()->user()?->is_admin)
                         <div class="lora-node-restart-actions">
                             <div>
-                                <strong>Restart this node</strong>
-                                <p>{{ ($node['restart_disabled_reason'] ?? null) ?: 'Briefly disconnect this node, then reconnect and retry its saved pending reports.' }}</p>
+                                <strong>Restart node</strong>
+                                <p>{{ ($node['restart_disabled_reason'] ?? null) ?: 'Reconnect and retry saved pending reports.' }}</p>
                                 @if (!empty($node['restart_command']))
                                     <p class="lora-node-restart-history"><strong>{{ $node['restart_command']['label'] }}</strong> · {{ $node['restart_command']['detail'] }}</p>
                                 @endif
@@ -102,18 +102,18 @@
                         <div><dt>Packet &amp; hops</dt><dd>{{ $node['last_packet_type'] ?: 'None' }}{{ $node['hop'] !== null ? ' · '.$node['hop'].' hop(s)' : '' }}@if ($node['ttl'] !== null) &middot; TTL {{ $node['ttl'] }}@endif</dd></div>
                         <div><dt>Nearby peers</dt><dd>{{ count($node['peers']) ? implode(', ', $node['peers']) : 'Not reported' }}</dd></div>
                         <div><dt>Fixed coordinates</dt><dd>{{ $coordinates }}</dd></div>
-                        <div><dt>Signal quality (SNR)</dt><dd>{{ $node['gateway_snr'] !== null ? $node['gateway_snr'].' dB' : 'Not reported' }}</dd></div>
+                        <div><dt>Signal (SNR)</dt><dd>{{ $node['gateway_snr'] !== null ? $node['gateway_snr'].' dB' : 'Not reported' }}</dd></div>
                         <div><dt>Timing sample</dt><dd>{{ $node['round_trip_measured_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') ?? 'Awaiting timing sample' }}</dd></div>
                         <div><dt>Battery voltage</dt><dd>{{ $node['battery'] ?: 'No voltage reading' }}</dd></div>
                         <div><dt>Submission protection</dt><dd>@if ($node['blocked_submissions'] !== null){{ number_format($node['blocked_submissions']) }} blocked submission attempt(s) since this node restarted. A blocked repeat is not proof of a prank.@else Not reported by installed firmware @endif</dd></div>
                         <div><dt>Radio authentication</dt><dd>{{ $node['radio_auth'] === 'hmac-sha256-v2' ? 'Authenticated firmware v2' : 'Not reported by installed firmware' }}@if ($node['radio_rejections'] !== null) · {{ number_format($node['radio_rejections']) }} rejected frame(s) since restart @endif</dd></div>
-                        <div><dt>Protection last reported</dt><dd>{{ $node['guard_reported_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') ?? 'Not yet reported' }}@if (! $node['recently_heard']) (stale)@endif</dd></div>
+                        <div><dt>Guard update</dt><dd>{{ $node['guard_reported_at']?->timezone(config('app.timezone'))->format('M j, Y g:i:s A') ?? 'Not yet reported' }}@if (! $node['recently_heard']) (stale)@endif</dd></div>
                     </dl>
                 </div>
             </details>
         @empty
-            <div class="data-empty lora-node-empty">No LoRa nodes are registered yet.</div>
+            <div class="data-empty lora-node-empty">No nodes</div>
         @endforelse
     </div>
-    <p class="lora-node-filter-empty" data-lora-filter-empty hidden>No nodes match that search.</p>
+    <p class="lora-node-filter-empty" data-lora-filter-empty hidden>No matches</p>
 </div>

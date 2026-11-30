@@ -26,16 +26,16 @@ class LoRaReportAcknowledgmentTest extends TestCase
 
         $this->actingAs($admin)->get(route('monitoring.lora-mesh'))
             ->assertOk()->assertSee('LoRa reports')
-            ->assertSee('Status &amp; telemetry guide', false)
+            ->assertSee('Quick guide')
             ->assertSee('data-node-id="NODE_2"', false)
             ->assertDontSee('Field network status')
-            ->assertSee('NODE_2')->assertSee('NODE_10')->assertSee('Radio signal')
+            ->assertSee('NODE_2')->assertSee('NODE_10')->assertSee('Signal (RSSI)')
             ->assertDontSee($second->report_code)->assertDontSee($tenth->report_code)
             ->assertDontSee('Latest emergency report')->assertDontSee('No emergency report received')
             ->assertDontSee(route('reports.coordination', $tenth), false);
 
         $this->actingAs($admin)->get(route('monitoring.lora-mesh.nodes'))
-            ->assertOk()->assertSee('NODE_2')->assertSee('Radio signal')
+            ->assertOk()->assertSee('NODE_2')->assertSee('Signal (RSSI)')
             ->assertDontSee($second->report_code)->assertDontSee($second->lora_sequence)
             ->assertDontSee('Latest emergency report')->assertDontSee('View report');
 
