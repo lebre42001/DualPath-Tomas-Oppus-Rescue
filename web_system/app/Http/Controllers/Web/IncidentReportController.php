@@ -217,13 +217,13 @@ class IncidentReportController extends Controller
                 'mimes:jpg,jpeg,png,webp',
             ],
         ], [
-            'location_text.required' => 'Enter the barangay, road, or nearby landmark so rescuers can find the incident. GPS is also required.',
+            'location_text.required' => 'Enter a barangay, road or landmark.',
             'liveness_proof.required' => 'Complete the face check before sending.',
-            'latitude.required' => 'Enable device location, allow browser location access, and lock GPS before sending the emergency report.',
-            'longitude.required' => 'Enable device location, allow browser location access, and lock GPS before sending the emergency report.',
-            'description.required' => 'Describe the emergency before sending. The AI severity review uses this text as its main basis.',
-            'selfie.required_without' => 'Capture or attach a verification selfie before sending the report.',
-            'selfie_capture.required_without' => 'Capture or attach a verification selfie before sending the report.',
+            'latitude.required' => 'Turn on Location and get GPS before sending.',
+            'longitude.required' => 'Turn on Location and get GPS before sending.',
+            'description.required' => 'Add a short description.',
+            'selfie.required_without' => 'Complete the face check before sending.',
+            'selfie_capture.required_without' => 'Complete the face check before sending.',
         ]);
 
         $validator->after(function ($validator) use ($request, $isCivilian): void {
@@ -238,7 +238,7 @@ class IncidentReportController extends Controller
                 || ($fallbackEvidence !== null && Str::startsWith((string) $fallbackEvidence->getMimeType(), 'image/'));
 
             if (! $hasImageEvidence) {
-                $validator->errors()->add('evidence', 'Capture or attach a scene photo before sending the emergency report.');
+                $validator->errors()->add('evidence', 'Add a scene photo before sending.');
             }
 
             if ($videoUpload !== null && $photoUpload === null && ! $hasImageEvidence) {

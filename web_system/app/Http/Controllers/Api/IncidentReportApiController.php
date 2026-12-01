@@ -84,11 +84,11 @@ class IncidentReportApiController extends Controller
                 'mimes:jpg,jpeg,png,webp',
             ],
         ], [
-            'location_text.required' => 'Enter the barangay, road, or nearby landmark so rescuers can find the incident. GPS is also required.',
+            'location_text.required' => 'Enter a barangay, road or landmark.',
             'liveness_proof.required' => 'Complete the face check before sending.',
-            'latitude.required' => 'Enable device location, allow browser location access, and lock GPS before sending the emergency report.',
-            'longitude.required' => 'Enable device location, allow browser location access, and lock GPS before sending the emergency report.',
-            'description.required' => 'Describe the emergency before sending. The AI severity review uses this text as its main basis.',
+            'latitude.required' => 'Turn on Location and get GPS before sending.',
+            'longitude.required' => 'Turn on Location and get GPS before sending.',
+            'description.required' => 'Add a short description.',
         ]);
 
         $validator->after(function ($validator) use ($request, $isCivilian): void {
@@ -101,7 +101,7 @@ class IncidentReportApiController extends Controller
                 && Str::startsWith((string) $evidenceUpload->getMimeType(), 'image/');
 
             if (! $hasImageEvidence) {
-                $validator->errors()->add('evidence', 'Capture or attach a scene photo before sending the emergency report.');
+                $validator->errors()->add('evidence', 'Add a scene photo before sending.');
             }
         });
 

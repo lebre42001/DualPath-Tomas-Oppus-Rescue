@@ -1,0 +1,249 @@
+/* Required details stay visible without adding another reporting step. */
+#report-form.civilian-report-form [hidden] {
+    display: none !important;
+}
+
+#report-form.civilian-report-form .report-field-heading,
+#report-form.civilian-report-form .report-field-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+    font-size: .9rem;
+    line-height: 1.4;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+#report-form.civilian-report-form .report-field-heading > :is(h3, strong) {
+    display: flex;
+    flex: 1 1 130px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .report-field-heading svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+}
+
+#report-form.civilian-report-form .report-required-label,
+#report-form.civilian-report-form .report-field-label > .tag {
+    flex: 0 0 auto;
+    max-width: 100%;
+    padding: 4px 8px;
+    font-size: .68rem;
+    line-height: 1.4;
+    letter-spacing: .02em;
+    text-transform: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .report-required-label.green,
+#report-form.civilian-report-form .report-field-label > .tag.green {
+    color: #116341;
+}
+
+#report-form.civilian-report-form .civilian-photo-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+
+#report-form.civilian-report-form .civilian-photo-actions .capture-action-card {
+    min-width: 0;
+    min-height: 70px;
+    padding: 10px;
+    border-radius: 12px;
+    gap: 5px;
+    align-content: center;
+    box-shadow: none;
+    transition: none;
+    transform: none;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .civilian-photo-actions .capture-action-card[data-capture-state="ready"] {
+    padding-right: 32px;
+}
+
+#report-form.civilian-report-form .civilian-photo-actions .capture-action-card[data-capture-state="ready"]::after {
+    top: 9px;
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    font-size: .75rem;
+}
+
+#report-form.civilian-report-form .civilian-report-gps {
+    --report-gps-tone: var(--accent);
+    --report-gps-surface: var(--danger-soft);
+    --report-gps-button: var(--accent-strong);
+}
+
+body.civilian-report-page #report-form.civilian-report-form .civilian-report-gps {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin-block: 4px;
+    padding: 12px;
+    border: 1px solid var(--report-gps-tone) !important;
+    border-left-width: 4px !important;
+    border-radius: 12px;
+    background: var(--report-gps-surface) !important;
+    box-shadow: none;
+}
+
+#report-form.civilian-report-form .civilian-report-gps[data-gps-state="working"] {
+    --report-gps-tone: var(--amber);
+    --report-gps-surface: var(--amber-soft);
+    --report-gps-button: #8a570c;
+}
+
+#report-form.civilian-report-form .civilian-report-gps[data-gps-state="ready"] {
+    --report-gps-tone: var(--green);
+    --report-gps-surface: var(--green-soft);
+    --report-gps-button: #137a50;
+}
+
+#report-form.civilian-report-form .civilian-report-gps h3 > svg {
+    color: var(--report-gps-tone);
+}
+
+#report-form.civilian-report-form .civilian-report-gps p {
+    margin: 0;
+    color: var(--ink);
+    font-size: .82rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .civilian-report-gps [data-geo-status] {
+    font-weight: 700;
+}
+
+#report-form.civilian-report-form .civilian-gps-button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--report-gps-button);
+    color: #fff;
+    box-shadow: none;
+    transition: none;
+    transform: none;
+    text-align: left;
+}
+
+#report-form.civilian-report-form .civilian-gps-button strong {
+    min-width: 0;
+    color: #fff;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .civilian-gps-button .tag {
+    max-width: 100%;
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    font-size: .68rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form :is(.civilian-gps-button, .civilian-photo-actions button):focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+}
+
+#report-form.civilian-report-form :is(.input, .textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+}
+
+#report-form.civilian-report-form :is(input, textarea)[aria-invalid="true"] {
+    border-color: var(--danger) !important;
+    outline: 2px solid var(--danger);
+    outline-offset: 1px;
+}
+
+#report-form.civilian-report-form .report-field-error {
+    display: block;
+    color: var(--danger);
+    font-size: .78rem;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .report-form-alert {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--danger);
+    border-radius: 10px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: .85rem;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+#report-form.civilian-report-form .report-field-error[hidden],
+#report-form.civilian-report-form .report-form-alert[hidden] {
+    display: none;
+}
+
+#report-form.civilian-report-form .warning-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#report-form.civilian-report-form .warning-actions > .btn {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+}
+
+html:is([data-theme="dark"], .dark) #report-form.civilian-report-form .report-required-label.green,
+html:is([data-theme="dark"], .dark) #report-form.civilian-report-form .report-field-label > .tag.green {
+    color: var(--green);
+}
+
+@media (max-width: 480px) {
+    #report-form.civilian-report-form .warning-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 360px) {
+    #report-form.civilian-report-form .civilian-photo-actions .capture-action-card {
+        padding: 9px 8px;
+    }
+
+    #report-form.civilian-report-form .civilian-photo-actions .capture-action-card strong {
+        font-size: .8rem;
+    }
+}

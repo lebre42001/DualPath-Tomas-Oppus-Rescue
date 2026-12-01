@@ -29,14 +29,14 @@ export function createReportLocationAccess({ navigator: nav = navigator, window:
                 if (stopped || active !== current || current.generation !== generation) return;
                 if (doc.hidden) { reset(); return; }
                 if (!error && !isFreshReportPosition(position, now())) {
-                    error = { code: 0, message: 'A fresh GPS reading could not be obtained. Enable device location and try again.' };
+                    error = { code: 0, message: 'GPS is not ready. Turn on Location and try again.' };
                 }
                 active = null;
                 if (error) { onClear(); onError(error); } else onPosition(position);
                 onBusy(false); resolve(!error);
             };
             if (!secure() || typeof nav.geolocation?.getCurrentPosition !== 'function') {
-                finish(null, { code: 0, message: 'Location requires HTTPS and a supported browser. Open AksyRes in your browser, then allow location access.' });
+                finish(null, { code: 0, message: 'Open the secure AksyRes site in Chrome or Safari and allow location.' });
                 return;
             }
             try {

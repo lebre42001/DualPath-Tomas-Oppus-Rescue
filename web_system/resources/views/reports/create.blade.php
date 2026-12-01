@@ -11,7 +11,7 @@
 @section('title', $isCivilian ? 'Send Emergency Report' : 'Create Report')
 @section('page_label', $isCivilian ? 'Send Report' : 'Manual Report Entry')
 @section('page_heading', $isCivilian ? 'Civilian Emergency Report' : 'Create an Incident from the Web Dashboard')
-@section('page_subheading', $isCivilian ? 'Capture or upload a scene photo, allow location for current GPS, describe the emergency for severity review, then verify your selfie when sending.' : 'Use this admin-side form for manual incident entry while preserving the standard Laravel incident workflow.')
+@section('page_subheading', $isCivilian ? 'Add a photo, get GPS, and describe the emergency.' : 'Use this admin-side form for manual incident entry while preserving the standard Laravel incident workflow.')
 @section('hide_topbar', $isCivilian ? 'true' : 'false')
 
 @section('hero')
@@ -43,19 +43,20 @@
 @endsection
 
 @section('content')
-    <section id="report-form" class="panel stack" data-report-form-root>
+    <section id="report-form" class="panel stack {{ $isCivilian ? 'civilian-report-form' : '' }}" data-report-form-root>
         <div class="panel-head">
             <div class="panel-heading">
                 <p class="panel-kicker">{{ $isCivilian ? 'Emergency Form' : 'Incident Form' }}</p>
                 <h2 class="panel-title">{{ $isCivilian ? 'Report emergency' : 'Emergency details' }}</h2>
+                @if ($isCivilian)<p class="section-copy">Complete the fields marked Required.</p>@endif
                 @unless ($isCivilian)
                     <p class="section-copy">Provide a description for severity review. When available, text AI can suggest severity; otherwise a responder assesses it. Photos and video remain supporting evidence.</p>
                 @endunless
             </div>
         </div>
 
-        @if ($errors->any() && ! $isCivilian)
-            <div class="flash error">{{ $errors->first() }}</div>
+        @if ($errors->any())
+            <div class="flash error {{ $isCivilian ? 'report-form-alert' : '' }}" role="alert">{{ $errors->first() }}</div>
         @endif
 
         <form method="POST" action="{{ route('reports.store') }}" enctype="multipart/form-data" class="stack" data-report-draft-form data-report-role="{{ $isCivilian ? 'civilian' : 'admin' }}" data-liveness-challenge-url="{{ route('face-liveness.challenge') }}" data-liveness-verify-url="{{ route('face-liveness.verify') }}">
@@ -63,17 +64,17 @@
             <input type="hidden" name="submission_id" value="{{ old('submission_id', $submissionId) }}">
 
             @if ($isCivilian)
-                <p class="legal-small">Your location, scene photo, verification selfie, and description are shared with authorized reviewers. Your selected incident type and description are used for severity AI. <a href="{{ route('legal.privacy') }}">Privacy Policy</a>.</p>
+                <p class="legal-small">Authorized reviewers receive your photos, location and description. Incident details support severity review. <a href="{{ route('legal.privacy') }}">Privacy Policy</a>.</p>
                 <details class="civilian-compact-details civilian-device-access">
-                    <summary>Device access: camera, photos &amp; location</summary>
+                    <summary>Camera &amp; location help</summary>
                     <div class="civilian-device-access-body">
-                        <p data-report-camera-permission-status role="status" aria-live="polite">Camera permission is checked on this device. Allow access for scene capture and the live verification selfie.</p>
+                        <p data-report-camera-permission-status role="status" aria-live="polite">Allow camera access for photos and your face check.</p>
                         <div class="button-row">
                             <button type="button" class="btn btn-secondary" data-report-camera-permission>Allow camera</button>
                             <a href="{{ route('settings.readiness') }}" class="btn btn-secondary">Device permissions</a>
                         </div>
-                        <p>Choose <strong>Upload Photo</strong> below to open your device’s photo picker. Only the selected photo is used for this report.</p>
-                        <p>With location permission allowed, current GPS is checked automatically. If device location is off, switch it on and tap <strong>Get GPS</strong>. The app cannot switch on device GPS.</p>
+                        <p><strong>Upload Photo</strong> uses only the photo you choose.</p>
+                        <p>Allow location for automatic GPS checks. If Location is off, turn it on in your phone settings, then tap <strong>Get GPS</strong>.</p>
                     </div>
                 </details>
                 <div class="civilian-report-mobile-flow">
@@ -83,7 +84,7 @@
                                 <span class="civilian-incident-summary-copy">
                                     <span>Type of incident</span>
                                     <strong data-incident-summary>{{ $incidentLabels[$selectedIncidentKey] }}</strong>
-                                    <small>Tap to view incident types</small>
+                                    <small>Change type</small>
                                 </span>
                                 <svg class="civilian-incident-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             </summary>
@@ -94,10 +95,10 @@
                                         <span>{{ $incidentType }}</span><small data-incident-option-status>{{ $selectedIncidentKey === $incidentKey ? 'Selected' : 'Choose' }}</small>
                                     </label>
                                 @endforeach
-                                <p>Choose the type that best matches this emergency.</p>
+                                <p>Choose the emergency type.</p>
                             </div>
                         </details>
-                        <span class="form-step-label">1. Scene photo &amp; location</span>
+                        <span class="form-step-label">1. Photo &amp; location</span>
 
                         <input type="file" name="evidence_photo_capture" accept="image/*" capture="environment" hidden data-capture-photo-input>
                         <input type="file" name="selfie_capture" accept="image/jpeg" hidden data-capture-selfie-input>
@@ -108,46 +109,50 @@
                         <input id="longitude" type="hidden" name="longitude" value="" data-geo-longitude>
                         <button type="button" class="visually-hidden-control" data-geo-fill-button>Get Current Latitude and Longitude</button>
 
-                        <div class="capture-action-grid civilian-three-button-grid">
+                        <div class="report-field-heading"><strong id="report-scene-photo-label">Scene photo</strong><span class="tag red" data-requirement-status="photo">Required</span></div>
+                        <div class="capture-action-grid civilian-photo-actions" role="group" aria-labelledby="report-scene-photo-label" aria-describedby="report-photo-error">
                             <button type="button" class="setting-card capture-action-card" data-capture-trigger="photo" data-capture-card="photo" data-capture-state="pending" aria-pressed="false">
                                 <strong>Capture Photo</strong>
-                                <span class="tag neutral" data-capture-badge="evidence" aria-live="polite">Photo pending</span>
+                                <span class="tag neutral" data-capture-badge="evidence" aria-live="polite">Take photo</span>
                             </button>
                             <button type="button" class="setting-card capture-action-card" data-capture-trigger="upload" data-capture-card="upload" data-capture-state="pending" aria-pressed="false">
                                 <strong>Upload Photo</strong>
-                                <span class="tag neutral" data-capture-badge="upload" aria-live="polite">Upload pending</span>
-                            </button>
-                            <button type="button" class="setting-card capture-action-card" data-capture-trigger="gps" data-capture-card="gps" data-capture-state="pending" aria-pressed="false">
-                                <strong>Get GPS</strong>
-                                <span class="tag neutral" data-capture-badge="gps" aria-live="polite">GPS pending</span>
+                                <span class="tag neutral" data-capture-badge="upload" aria-live="polite">Choose photo</span>
                             </button>
                         </div>
+                        <small id="report-photo-error" class="report-field-error" data-required-field-error="photo" @if (! $evidenceUploadError && ! $errors->has('evidence_photo_capture')) hidden @endif>{{ $evidenceUploadError ?: $errors->first('evidence_photo_capture') }}</small>
 
-                        <div class="civilian-mobile-status-card">
-                            <p data-geo-status role="status">Checking location access. Once allowed, current GPS is checked automatically. Keep device location on.</p>
-                            <div class="visually-hidden-control" aria-hidden="true">
-                                <span data-requirement-status="photo">Still required</span>
-                                <span data-requirement-status="selfie">Selfie opens on send</span>
-                                <span data-requirement-status="gps">Still required</span>
-                                <span data-requirement-status="description">Still required</span>
+                        <section class="civilian-report-gps" data-report-gps data-gps-state="pending" aria-labelledby="report-gps-title" aria-describedby="report-gps-help">
+                            <div class="report-field-heading">
+                                <h3 id="report-gps-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>GPS location</h3>
+                                <span class="report-required-label">Required</span>
                             </div>
+                            <p id="report-gps-help">Turn on Location to send your report.</p>
+                            <button type="button" class="btn btn-primary civilian-gps-button" data-capture-trigger="gps" data-capture-card="gps" data-capture-state="pending" aria-pressed="false" aria-describedby="report-gps-help report-gps-status">
+                                <strong>Get GPS</strong><span class="tag" data-capture-badge="gps">Location needed</span>
+                            </button>
+                            <p id="report-gps-status" data-geo-status role="status" aria-live="polite">Turn on Location, then tap Get GPS.</p>
+                            <small class="report-field-error" data-required-field-error="gps" @if (! $errors->hasAny(['latitude', 'longitude'])) hidden @endif>Get your GPS location before sending.</small>
+                        </section>
+                        <div class="visually-hidden-control" aria-hidden="true">
+                            <span data-requirement-status="selfie">Selfie opens on send</span>
+                            <span data-requirement-status="gps">Required</span>
                         </div>
 
                         <div class="civilian-gps-fallback-panel">
                             <div class="field">
-                                <label for="location_text">Barangay / road / landmark (required)</label>
-                                <input id="location_text" class="input" type="text" name="location_text" value="{{ old('location_text') }}" placeholder="Example: Poblacion near Bontoc Public Market" maxlength="180" required aria-describedby="location-text-help" data-manual-location-input>
-                                <small id="location-text-help">Enter a barangay, road, or nearby landmark to help rescuers find you. GPS is also required.</small>
+                                <label for="location_text" class="report-field-label">Barangay / road / landmark <span class="tag red" data-requirement-status="location">Required</span></label>
+                                <input id="location_text" class="input" type="text" name="location_text" value="{{ old('location_text') }}" placeholder="Example: Near the public market" maxlength="180" required aria-invalid="{{ $errors->has('location_text') ? 'true' : 'false' }}" aria-describedby="location-text-help location-text-error" data-manual-location-input>
+                                <small id="location-text-help">Helps rescuers find you.</small>
+                                <small id="location-text-error" class="report-field-error" data-required-field-error="location" @if (! $errors->has('location_text')) hidden @endif>Enter a barangay, road or landmark.</small>
                             </div>
                         </div>
 
                         <details class="civilian-compact-details">
-                            <summary>Photo preview &amp; reporting help</summary>
+                            <summary>Photo preview &amp; help</summary>
                             <div class="civilian-report-help">
-                                <p>Use a real scene photo. GPS, a barangay/road/landmark, and a short description are required.</p>
-                                <p>A responder reviews your report. Any available AI suggestion uses your selected incident type and description; photos remain evidence.</p>
-                                <p>Choose Road Accident, Fire Incident, Flood / Landslide, Medical Emergency, Security Incident, or Other.</p>
-                                <p>If device access is blocked, open in Android Chrome or iPhone Safari and allow camera and location.</p>
+                                <p>Use a real scene photo. A responder reviews your report.</p>
+                                <p>If access is blocked, open in Android Chrome or iPhone Safari and allow camera and location.</p>
                             </div>
                             <div class="preview-grid">
                                 <article class="preview-card">
@@ -167,8 +172,8 @@
                             <div class="selfie-camera-sheet">
                                 <div class="selfie-camera-copy">
                                     <span class="tag blue">Live face check</span>
-                                    <h3 id="selfieVerificationTitle">Front-camera selfie verification</h3>
-                                    <p data-selfie-camera-status>Look at the camera. When one face is detected and steady, capture starts automatically. No blink needed.</p>
+                                    <h3 id="selfieVerificationTitle">Face check</h3>
+                                    <p data-selfie-camera-status>Look at the camera and hold still for automatic capture.</p>
                                 </div>
                                 <div class="selfie-camera-frame" data-face-guide>
                                     <video data-selfie-camera-preview autoplay muted playsinline></video>
@@ -203,17 +208,18 @@
                     <section class="form-step-card civilian-description-panel">
                         <span class="form-step-label">2. Short Description</span>
                         <div class="field">
-                            <label for="description">Short description (required)</label>
-                            <textarea id="description" class="textarea" name="description" required placeholder="Example: Motorcycle crash near the barangay road, one injured person, road partially blocked." data-required-description>{{ old('description') }}</textarea>
+                            <label for="description" class="report-field-label">Short description <span class="tag red" data-requirement-status="description">Required</span></label>
+                            <textarea id="description" class="textarea" name="description" required maxlength="1000" aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" aria-describedby="description-error" placeholder="What happened? Is anyone injured?" data-required-description>{{ old('description') }}</textarea>
+                            <small id="description-error" class="report-field-error" data-required-field-error="description" @if (! $errors->has('description')) hidden @endif>Add a short description.</small>
                         </div>
                     </section>
 
                     <section class="form-step-card report-submit-card civilian-send-card">
-                        <p data-capture-submit-status role="status" aria-live="polite">Add a scene photo, location, and short description.</p>
-                        <button class="btn btn-primary" type="submit" data-draft-submit data-report-submit>Send Report</button>
-                        <p class="civilian-selfie-note">A verification selfie opens before the report is sent.</p>
+                        <p data-capture-submit-status role="status" aria-live="polite">Complete the required fields to send.</p>
+                        <button class="btn btn-primary" type="submit" data-draft-submit data-report-submit disabled aria-disabled="true">Send Report</button>
+                        <p class="civilian-selfie-note">A quick face check opens before sending.</p>
                         <button class="btn btn-secondary" type="button" data-civilian-draft-save>Save draft</button>
-                        <p class="civilian-draft-feedback" data-civilian-draft-feedback role="status" aria-live="polite">Your details and scene photo are saved on this device as you edit. A draft is not a received report.</p>
+                        <p class="civilian-draft-feedback" data-civilian-draft-feedback role="status" aria-live="polite">Drafts stay on this device until sent.</p>
                     </section>
                 </div>
             @else

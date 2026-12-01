@@ -85,11 +85,14 @@ onDomReady( () => {
     const photoActionCard = root.querySelector('[data-capture-card="photo"]');
     const uploadActionCard = root.querySelector('[data-capture-card="upload"]');
     const gpsActionCard = root.querySelector('[data-capture-card="gps"]');
+    const gpsPanel = root.querySelector('[data-report-gps]');
     const manualLocationInput = root.querySelector('[data-manual-location-input]');
     const photoRequirement = root.querySelector('[data-requirement-status="photo"]');
     const selfieRequirement = root.querySelector('[data-requirement-status="selfie"]');
     const gpsRequirement = root.querySelector('[data-requirement-status="gps"]');
     const descriptionRequirement = root.querySelector('[data-requirement-status="description"]');
+    const locationRequirement = root.querySelector('[data-requirement-status="location"]');
+    const touchedFields = new WeakSet();
     const triggerButtons = root.querySelectorAll('[data-capture-trigger]');
     const gpsFocusButton = root.querySelector('[data-capture-trigger="gps"]');
 
@@ -105,6 +108,7 @@ onDomReady( () => {
     const selfieGuideFrame = selfieCameraPreview?.closest('[data-face-guide]');
     let gpsLocked = false;
     let gpsRequestPending = false;
+    let gpsError = false;
     let allowVerifiedGpsSubmit = false;
     let evidencePhotoPending = false;
 
@@ -184,8 +188,8 @@ onDomReady( () => {
         if (!photoReady) {
             setCaptureActionState(photoActionCard, 'pending');
             setCaptureActionState(uploadActionCard, 'pending');
-            setBadgeState(evidenceBadge, 'neutral', 'Photo pending');
-            setBadgeState(uploadBadge, 'neutral', 'Upload pending');
+            setBadgeState(evidenceBadge, 'neutral', 'Take photo');
+            setBadgeState(uploadBadge, 'neutral', 'Choose photo');
             return;
         }
 
@@ -216,15 +220,18 @@ onDomReady( () => {
         if (hasExactGps()) {
             setCaptureActionState(gpsActionCard, 'ready');
             setBadgeState(gpsBadge, 'green', 'GPS ready');
+            if (gpsPanel) gpsPanel.dataset.gpsState = 'ready';
             return;
         }
 
-        setCaptureActionState(gpsActionCard, 'pending');
-        setBadgeState(gpsBadge, 'neutral', 'GPS pending');
+        setCaptureActionState(gpsActionCard, gpsRequestPending ? 'working' : 'pending');
+        setBadgeState(gpsBadge, gpsRequestPending ? 'amber' : 'red', gpsRequestPending ? 'Checking...' : 'Location needed');
+        if (gpsPanel) gpsPanel.dataset.gpsState = gpsRequestPending ? 'working' : gpsError ? 'error' : 'pending';
     };
 
     const clearGps = () => {
         gpsLocked = false;
+        gpsError = false;
         allowVerifiedGpsSubmit = false;
         if (latitudeInput instanceof HTMLInputElement) latitudeInput.value = '';
         if (longitudeInput instanceof HTMLInputElement) longitudeInput.value = '';
@@ -445,10 +452,22 @@ onDomReady( () => {
         const readyForSelfieGate = photoReady && gpsReady && locationReady && descriptionReady && !evidencePhotoPending;
         const allReady = readyForSelfieGate && selfieReady;
 
-        setBadgeState(photoRequirement, evidencePhotoPending ? 'blue' : photoReady ? 'green' : 'red', evidencePhotoPending ? 'Preparing photo' : photoReady ? 'Ready' : 'Still required');
+        setBadgeState(photoRequirement, evidencePhotoPending ? 'blue' : photoReady ? 'green' : 'red', evidencePhotoPending ? 'Preparing...' : photoReady ? 'Ready' : 'Required');
         setBadgeState(selfieRequirement, selfieReady ? 'green' : 'blue', selfieReady ? 'Ready' : 'Opens on send');
-        setBadgeState(gpsRequirement, gpsReady ? 'green' : 'red', gpsReady ? 'Ready' : 'Still required');
-        setBadgeState(descriptionRequirement, descriptionReady ? 'green' : 'red', descriptionReady ? 'Ready' : 'Still required');
+        setBadgeState(gpsRequirement, gpsReady ? 'green' : 'red', gpsReady ? 'Ready' : 'Required');
+        setBadgeState(descriptionRequirement, descriptionReady ? 'green' : 'red', descriptionReady ? 'Ready' : 'Required');
+        setBadgeState(locationRequirement, locationReady ? 'green' : 'red', locationReady ? 'Ready' : 'Required');
+        for (const [input, name, ready] of [[locationInput, 'location', locationReady], [descriptionInput, 'description', descriptionReady]]) {
+            if (!input) continue;
+            const invalid = !ready && (touchedFields.has(input) || input.getAttribute('aria-invalid') === 'true');
+            input.setAttribute('aria-invalid', String(invalid));
+            const error = root.querySelector(`[data-required-field-error="${name}"]`);
+            if (error) error.hidden = !invalid;
+        }
+        for (const [name, ready] of [['photo', photoReady], ['gps', gpsReady]]) {
+            const error = root.querySelector(`[data-required-field-error="${name}"]`);
+            if (ready && error) error.hidden = true;
+        }
 
         updateGpsActionCard();
 
@@ -459,14 +478,13 @@ onDomReady( () => {
 
         if (submitStatus) {
             submitStatus.textContent = evidencePhotoPending
-                ? 'Preparing the scene photo for a faster upload...'
-                : allReady
-                    ? 'Verification selfie is ready. Sending can continue.'
-                    : readyForSelfieGate
-                        ? 'Tap Send Report to open selfie verification before final submit.'
-                        : !locationReady
-                            ? 'Enter a barangay, road, or nearby landmark. GPS is also required.'
-                            : 'Add a scene photo, lock GPS, and enter a short description to continue.';
+                ? 'Preparing photo...'
+                : gpsRequestPending ? 'Checking GPS before sending...'
+                    : !gpsReady ? 'Get GPS to continue.'
+                        : !photoReady ? 'Add a scene photo.'
+                            : !locationReady ? 'Enter a barangay, road or landmark.'
+                                : !descriptionReady ? 'Add a short description.'
+                                    : allReady ? 'Ready to send.' : 'Ready for your face check.';
         }
 
         return readyForSelfieGate;
@@ -875,8 +893,8 @@ onDomReady( () => {
             if (geoButton instanceof HTMLButtonElement) geoButton.disabled = busy;
             if (gpsFocusButton instanceof HTMLButtonElement) gpsFocusButton.disabled = busy;
             if (busy) {
-                setGeoStatus('Getting your current GPS coordinates...');
-                setBadgeState(gpsBadge, 'amber', 'Getting GPS');
+                setGeoStatus('Getting your location...');
+                setBadgeState(gpsBadge, 'amber', 'Checking...');
                 setCaptureActionState(gpsActionCard, 'working');
             }
         },
@@ -893,24 +911,27 @@ onDomReady( () => {
                 input?.dispatchEvent(new Event('input', { bubbles: true }));
                 input?.dispatchEvent(new Event('change', { bubbles: true }));
             });
-            setGeoStatus(`GPS locked: ${latitudeInput.value}, ${longitudeInput.value}. Location will be checked again before sending.`);
+            setGeoStatus('Location ready. Checked again before sending.');
         },
         onError: (error) => {
+            gpsError = true;
             const messageMap = {
                 1: isEmbeddedBrowser
-                    ? 'Location was blocked. Open this page in Chrome or Safari, enable device location, and allow location access before sending.'
-                    : 'Location permission was denied. Enable device location and allow location access in your browser settings, then tap Get GPS.',
-                2: 'Location is unavailable. Turn on Location in your phone settings, return to AksyRes, and retry GPS. The report has not been sent.',
-                3: 'GPS timed out. Keep device location enabled and tap Get GPS to retry. The report has not been sent.',
+                    ? 'Open in Chrome or Safari and allow location, then tap Get GPS.'
+                    : 'Allow location in browser settings, then tap Get GPS.',
+                2: 'Turn on Location in your phone settings, then tap Get GPS.',
+                3: 'GPS timed out. Move to an open area and tap Get GPS again.',
             };
-            setGeoStatus(messageMap[error.code] ?? error.message ?? 'Unable to get GPS. Enable device location and tap Get GPS again.');
+            setGeoStatus(messageMap[error.code] ?? error.message ?? 'Turn on Location and tap Get GPS again.');
         },
         onPermission: (state) => {
             if (gpsLocked) return;
+            gpsError = state === 'denied';
+            updateGpsActionCard();
             setGeoStatus(state === 'denied'
-                ? 'Location access is blocked. Enable phone Location and allow this site in browser settings, then return and retry GPS.'
-                : state === 'granted' ? 'Location access is allowed. Getting a fresh GPS reading...'
-                    : 'Allow location to get your current GPS. Your browser can remember the permission; keep phone Location turned on.');
+                ? 'Allow location in browser settings, then tap Get GPS.'
+                : state === 'granted' ? 'Getting your location...'
+                    : 'Turn on Location, then tap Get GPS and allow access.');
         },
     });
     const lockCurrentGps = () => gpsAccess.request();
@@ -922,7 +943,7 @@ onDomReady( () => {
         clearGps();
         form.addEventListener('stitch:report-draft-restored', () => {
             gpsAccess.reset();
-            setGeoStatus('Draft restored. Checking location access for a fresh GPS reading...');
+            setGeoStatus('Draft restored. Get a fresh GPS location.');
             void gpsAccess.refresh();
         });
         initializeReportCameraPermission(root);
@@ -1010,6 +1031,14 @@ onDomReady( () => {
             updateCivilianReadiness();
         });
     });
+    if (isCivilian) {
+        [locationInput, descriptionInput].forEach(input => {
+            for (const event of ['blur', 'invalid']) input?.addEventListener(event, () => {
+                touchedFields.add(input);
+                updateCivilianReadiness();
+            });
+        });
+    }
 
     form.addEventListener('submit', (event) => {
         if (evidencePhotoPending) {
@@ -1023,7 +1052,7 @@ onDomReady( () => {
 
         if (!updateCivilianReadiness()) {
             event.preventDefault();
-            setGeoStatus('Complete the scene photo, locked GPS, barangay/road/landmark, and short description before sending.');
+            // Keep the specific GPS help visible; the send hint names the missing field.
             return;
         }
 
