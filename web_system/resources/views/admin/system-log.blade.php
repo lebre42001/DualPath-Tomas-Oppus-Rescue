@@ -9,7 +9,7 @@
             <div class="panel-head"><div><h2>{{ auth()->user()->name }}</h2><p class="section-copy">Your recorded activity across Online reports, LoRa reports and administrative pages.</p></div><a class="btn btn-secondary" href="{{ route('profile.show') }}">Back to Profile</a></div>
         @endif
         <div class="panel-head"><div><h2>{{ $personalLogs ? 'My monitoring duty' : 'Monitoring duty' }}</h2><p class="section-copy"><strong>Start duty</strong> to begin your shift. <strong>End duty</strong> or sign out to finish.</p><small class="section-copy">Duty status does not mean online.</small></div>
-            <form method="POST" action="{{ route($logDutyRoute) }}">@csrf<input type="hidden" name="action" value="{{ $myShift ? 'end' : 'start' }}"><button type="submit" class="btn {{ $myShift ? 'btn-secondary' : 'btn-primary' }}">{{ $myShift ? 'End duty' : 'Start duty' }}</button></form>
+            <form method="POST" action="{{ route($logDutyRoute) }}">@csrf<input type="hidden" name="action" value="{{ $myShift ? 'end' : 'start' }}"><button type="submit" class="btn btn-primary">{{ $myShift ? 'End duty' : 'Start duty' }}</button></form>
         </div>
         <div class="admin-duty-list">
             @forelse ($shifts as $shift)
