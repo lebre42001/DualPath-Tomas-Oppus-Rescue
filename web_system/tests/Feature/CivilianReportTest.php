@@ -123,7 +123,7 @@ class CivilianReportTest extends TestCase
         $this->actingAs($this->admin());
         $response = $this->getJson(route('civilian-accounts.reports.details', [$account, $report]))->assertOk();
         $html = $response->json('html');
-        foreach (['online-report-detail', 'online-report-map-preview', 'View map', 'Attachments', 'Assessment &amp; admin actions', 'Confirm severity', 'Print report'] as $text) {
+        foreach (['online-report-detail', 'online-report-map-preview', 'View map', 'Attachments', 'Review &amp; response', 'Save assessment', 'Print report'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('INTERNAL-MODEL', $html);

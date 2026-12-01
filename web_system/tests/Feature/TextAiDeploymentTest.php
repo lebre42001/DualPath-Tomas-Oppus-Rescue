@@ -241,10 +241,16 @@ class TextAiDeploymentTest extends TestCase
             $this->assertStringContainsString('AI top category', $response->json('analysis_html'));
             $this->assertStringContainsString(number_format(max($probabilities) * 100, 1).'%', $response->json('analysis_html'));
             $this->assertStringContainsString('data-ai-analyze-form', $response->json('review_html'));
+            $this->assertStringContainsString('data-severity-review-mode="full"', $response->json('review_html'));
+            $this->assertStringNotContainsString('<summary>AI details</summary>', $response->json('review_html'));
+            $this->assertStringContainsString('data-severity-review-mode="simple"', $response->json('simple_review_html'));
+            $this->assertStringContainsString('<summary>AI details</summary>', $response->json('simple_review_html'));
+            $this->assertStringContainsString('data-ai-analyze-form', $response->json('simple_review_html'));
+            $this->assertStringContainsString('data-severity-review-for="'.$report->id.'"', $response->json('simple_review_html'));
             $this->assertNull($report->fresh()->operational_severity);
             $this->assertSame($probabilities, $report->fresh()->ai_probabilities);
-            $this->get(route('reports.index'))->assertOk()->assertSee('AI top category')->assertSee($label);
-            $this->get(route('monitoring'))->assertOk()->assertSee('AI top category');
+            $this->get(route('reports.index'))->assertOk()->assertSee('AI score')->assertSee($label);
+            $this->get(route('monitoring'))->assertOk()->assertSee('AI score');
             $this->get(route('reports.show', $report))->assertOk()->assertSee('AI top category');
         }
     }

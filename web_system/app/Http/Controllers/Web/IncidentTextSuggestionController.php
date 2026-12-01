@@ -88,6 +88,7 @@ class IncidentTextSuggestionController extends Controller
                 'analysis_html' => view('reports.partials.ai-analysis', ['report' => $report])->render(),
                 'compact_html' => view('reports.partials.ai-analysis', ['report' => $report, 'compact' => true])->render(),
                 'review_html' => view('reports.partials.severity-review-form', ['report' => $report])->render(),
+                'simple_review_html' => view('reports.partials.severity-review-form', ['report' => $report, 'simplifiedReview' => true])->render(),
             ]);
         }
 

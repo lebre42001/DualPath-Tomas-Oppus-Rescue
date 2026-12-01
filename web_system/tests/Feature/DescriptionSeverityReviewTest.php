@@ -156,7 +156,7 @@ class DescriptionSeverityReviewTest extends TestCase
         $civilian = User::factory()->create(['is_admin' => false, 'role' => 'civilian']);
         $report = $this->report(['reported_by' => $civilian->id]);
         foreach ([route('monitoring'), route('reports.index'), route('reports.show', $report)] as $url) {
-            $this->actingAs($admin)->get($url)->assertOk()->assertSee('Confirm or correct severity')
+            $this->actingAs($admin)->get($url)->assertOk()->assertSee($url === route('reports.show', $report) ? 'Confirm or correct severity' : 'Save assessment')
                 ->assertSee('name="severity_review_label"', false)->assertSee('value="critical"', false)
                 ->assertSee('value="needs_review"', false)->assertSee('AI suggestion unavailable');
         }

@@ -58,7 +58,7 @@ class OnlineReportHistoryTest extends TestCase
         $this->report('NOT-PRINTED');
         $this->actingAs($this->admin());
         $html = $this->getJson(route('reports.online-details', $report))->assertOk()->json('html');
-        foreach (['Full incident description.', 'Original civilian', 'Severity / AI analysis', 'Print report', route('reports.print', $report), route('reports.coordination', $report), route('reports.severity-review', $report), route('reports.evidence', $report)] as $text) $this->assertStringContainsString($text, $html);
+        foreach (['Full incident description.', 'Original civilian', 'Severity', 'Print report', route('reports.print', $report), route('reports.coordination', $report), route('reports.severity-review', $report), route('reports.evidence', $report)] as $text) $this->assertStringContainsString($text, $html);
         $this->get(route('reports.print', $report))->assertOk()->assertSee('ORPHAN-REPORT')->assertSee('Original civilian')
             ->assertSee('Full incident description.')->assertDontSee('NOT-PRINTED')->assertDontSee('private-evidence.jpg')
             ->assertSee('Oct 24, 2026 05:00 PM');

@@ -43,7 +43,7 @@ class LoRaReportHistoryTest extends TestCase
             ->assertDontSee('ONLINE-ONLY-REPORT')->assertSee('Next')->assertSee('Per page')
             ->assertSee('Report status toggle')->assertSee('data-report-modal-trigger', false)
             ->assertSee('lora-review-detail', false)
-            ->assertSee('Description analysis and severity review')->assertSee('Admin response')->assertSee('Verify report authenticity')
+            ->assertSee('Severity')->assertSee('Response')->assertSee('Verify report')
             ->assertSee('data-report-detail-modal', false);
 
         $this->get(route('lora-reports.index', ['page' => 2]))
@@ -79,20 +79,18 @@ class LoRaReportHistoryTest extends TestCase
                 foreach ($review->getElementsByTagName('section') as $section) {
                     $headings[] = trim($section->getElementsByTagName('h3')->item(0)->textContent);
                 }
-                $expectedLeadSections = $report->transmission_type === 'lora'
-                    ? ['Emergency description', 'Possibly related reports', 'Description analysis and severity review']
-                    : ['Emergency description', 'Description analysis and severity review'];
+                $expectedLeadSections = ['Description', 'Location', 'Severity'];
                 $this->assertSame($expectedLeadSections, array_slice($headings, 0, count($expectedLeadSections)));
-                $this->assertSame('Admin response', end($headings));
+                $this->assertContains('Response', $headings);
                 if ($report->transmission_type === 'lora') {
-                    $this->assertContains('Verify report authenticity', $headings);
-                    $this->assertNotContains('Verification Selfie', $headings);
+                    $this->assertContains('Verify report', $headings);
+                    $this->assertNotContains('Selfie', $headings);
                 } else {
                     $this->assertNotContains('Possibly related reports', $headings);
                     $this->assertContains('Evidence', $headings);
-                    $this->assertContains('Verification Selfie', $headings);
-                    $this->assertContains('Map location', $headings);
-                    $this->assertNotContains('Verify report authenticity', $headings);
+                    $this->assertContains('Selfie', $headings);
+                    $this->assertContains('Location', $headings);
+                    $this->assertNotContains('Verify report', $headings);
                 }
                 // Each entry point keeps its redirect destination, with identical review content.
                 foreach (iterator_to_array($review->getElementsByTagName('input')) as $input) {

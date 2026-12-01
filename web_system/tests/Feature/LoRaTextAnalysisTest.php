@@ -76,7 +76,7 @@ class LoRaTextAnalysisTest extends TestCase
         $admin = $this->admin();
         $url = route('lora-reports.index');
         $this->actingAs($admin)->get($url)->assertOk()
-            ->assertSee('Description analysis and severity review')->assertSee('data-lora-description-analysis', false)
+            ->assertSee('Severity')->assertSee('data-lora-description-analysis', false)
             ->assertSee('AI suggestion:')->assertSee('91.0%')
             ->assertSee(route('reports.severity-review', $report), false);
         $this->from($url)->post(route('reports.severity-review', $report), [
@@ -123,7 +123,7 @@ class LoRaTextAnalysisTest extends TestCase
         $this->assertNull($report->ai_confidence);
         $this->assertNull($report->ai_model_name);
         $this->actingAs($this->admin())->get(route('lora-reports.index'))
-            ->assertOk()->assertSee('Analyze description with AI')->assertSee('Save admin assessment');
+            ->assertOk()->assertSee('Analyze description with AI')->assertSee('Save assessment');
         Http::swap(new Factory);
         Http::preventStrayRequests();
         Http::fake(['text-ai.test/predict/text' => Http::response($this->prediction())]);

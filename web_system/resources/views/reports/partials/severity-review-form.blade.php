@@ -1,4 +1,5 @@
 @php
+    $simplifiedReview = $simplifiedReview ?? false;
     $textReview = $report->description_severity_review;
     $savedAiSuggestion = $textReview['ai_suggestion'] ?? null;
     $currentAiSuggestion = ! \App\Models\IncidentReport::manualOnlyMode()
@@ -19,10 +20,29 @@
     $scoreBreakdown = $savedAiSuggestion['model_probabilities'] ?? $textReview['previous_ai_probabilities']
         ?? ($currentAiSuggestion || $modelAbstained ? $report->ai_probabilities : null);
     $scoreBreakdown = \App\Models\IncidentReport::manualOnlyMode() ? null : $scoreBreakdown;
+    $publicNote = $isSubmittedReview ? old('severity_public_note') : ($textReview['public_note'] ?? '');
+    $publicNoteOpen = filled($publicNote) || ($isSubmittedReview && $errors->has('severity_public_note'));
+    $currentTrainingDescriptionHash = hash('sha256', (string) $report->description);
+    $trainingInputMatches = $isSubmittedReview
+        && is_string(old('training_description_sha256'))
+        && hash_equals($currentTrainingDescriptionHash, old('training_description_sha256'))
+        && is_string(old('training_incident_type'))
+        && (string) $report->incident_type === old('training_incident_type');
+    $trainingNeedsReview = $isSubmittedReview && (old('approve_ai_training') || filled(old('training_language')))
+        && ! $trainingInputMatches;
+    $trainingOpen = $isSubmittedReview && (old('approve_ai_training') || filled(old('training_language'))
+        || $errors->hasAny(['approve_ai_training', 'training_language', 'training_description_sha256', 'training_incident_type']));
 @endphp
 
-<div class="stack" data-severity-review data-severity-review-for="{{ $report->id }}">
-    <strong>Confirm or correct severity</strong>
+<div class="stack" data-severity-review data-severity-review-for="{{ $report->id }}" data-severity-review-mode="{{ $simplifiedReview ? 'simple' : 'full' }}">
+    @if ($simplifiedReview)
+        <details class="review-secondary-details" @if ($errors->hasAny(['ai_analysis', 'ai_suggestion'])) open @endif>
+            <summary>AI details</summary>
+            <div class="stack">
+                <p>AI suggestions support review. Scores do not show certainty; the admin determines the final severity.</p>
+    @else
+        <strong>Confirm or correct severity</strong>
+    @endif
     @if ($reviewAiSuggestion)
         <p><strong>{{ $currentAiSuggestion ? 'AI suggestion' : 'Original AI suggestion' }}:</strong> {{ ucwords(str_replace('_', ' ', $reviewAiSuggestion['label'])) }}
             @if ($reviewAiSuggestion['model_score'] !== null) · Model score {{ $reviewAiSuggestion['model_score'] }}% (uncalibrated)@endif
@@ -64,7 +84,9 @@
         </form>
         <p role="status" data-ai-analysis-feedback hidden></p>
     @endif
-    <p>Review the submitted description, then confirm or correct the severity below. Choose Needs review when the information is insufficient or unclear.</p>
+    @unless ($simplifiedReview)
+        <p>Review the submitted description, then confirm or correct the severity below. Choose Needs review when the information is insufficient or unclear.</p>
+    @endunless
     @if ($textReview)
         <p><strong>Reviewed by admin:</strong> {{ $textReview['reviewed_severity'] }} by {{ $textReview['actor_name'] }}
             on {{ \Illuminate\Support\Carbon::parse($textReview['occurred_at'])->timezone('Asia/Manila')->format('M d, Y h:i A') }}.
@@ -75,16 +97,20 @@
             default => 'Admin assessment recorded without an AI severity suggestion.',
         } }}</p>
     @endif
+    @if ($simplifiedReview)
+            </div>
+        </details>
+    @endif
     <form method="POST" action="{{ route('reports.severity-review', $report) }}" class="stack">
         @csrf
         <input type="hidden" name="severity_review_report_id" value="{{ $report->id }}">
-        <input type="hidden" name="training_description_sha256" value="{{ hash('sha256', (string) $report->description) }}">
+        <input type="hidden" name="training_description_sha256" value="{{ $currentTrainingDescriptionHash }}">
         <input type="hidden" name="training_incident_type" value="{{ $report->incident_type }}">
         <div class="field">
             <label>
-                Reviewed severity
+                {{ $simplifiedReview ? 'Severity' : 'Reviewed severity' }}
                 <select name="severity_review_label" required>
-                    <option value="">Choose after reviewing the description</option>
+                    <option value="">{{ $simplifiedReview ? 'Choose severity' : 'Choose after reviewing the description' }}</option>
                     @foreach (['minor' => 'Minor', 'serious' => 'Serious', 'critical' => 'Critical', 'needs_review' => 'Needs review — insufficient or unclear information'] as $value => $label)
                         <option value="{{ $value }}" @selected($selectedReview === $value)>{{ $label }}</option>
                     @endforeach
@@ -93,21 +119,36 @@
         </div>
         <div class="field">
             <label>
-                Reason for this text review
+                {{ $simplifiedReview ? 'Review note' : 'Reason for this text review' }}
                 <textarea name="severity_review_notes" class="textarea" required maxlength="1000" rows="3" placeholder="Describe the supporting text or the information that is missing.">{{ $isSubmittedReview ? old('severity_review_notes') : ($textReview['review_notes'] ?? '') }}</textarea>
             </label>
-            <p>This internal review note is separate from the response message sent to the civilian.</p>
+            <p>{{ $simplifiedReview ? 'Internal note; not sent to the sender.' : 'This internal review note is separate from the response message sent to the civilian.' }}</p>
         </div>
+        @if ($simplifiedReview)
+            <details class="review-secondary-details" @if ($publicNoteOpen) open @endif>
+                <summary>Sender explanation</summary>
+                <div class="stack">
+        @endif
         <div class="field">
             <label>
                 Explanation for the civilian (optional)
-                <textarea name="severity_public_note" class="textarea" maxlength="500" rows="2" placeholder="A short explanation suitable for the report's sender.">{{ $isSubmittedReview ? old('severity_public_note') : ($textReview['public_note'] ?? '') }}</textarea>
+                <textarea name="severity_public_note" class="textarea" maxlength="500" rows="2" placeholder="A short explanation suitable for the report's sender.">{{ $publicNote }}</textarea>
             </label>
             <p>Shown with the reviewed severity. Leave blank to use the standard assessment explanation. Do not include internal case notes.</p>
         </div>
+        @if ($simplifiedReview)
+                </div>
+            </details>
+            <details class="review-secondary-details" @if ($trainingOpen) open @endif>
+                <summary>AI training</summary>
+                <div class="stack">
+        @endif
         <div class="field">
+            @if ($trainingNeedsReview)
+                <p role="status" data-training-review-required>Review the current report again before approving AI training.</p>
+            @endif
             <label>
-                <input type="checkbox" name="approve_ai_training" value="1" @checked($isSubmittedReview && old('approve_ai_training'))>
+                <input type="checkbox" name="approve_ai_training" value="1" @checked($trainingInputMatches && old('approve_ai_training'))>
                 Approve for AI training (optional)
             </label>
             <p>I am qualified to review this label, it is supported by the description alone, and I checked that the text contains no names, contact details, exact addresses, or other personal information. This is not a demo or test report. Approval prepares a learning example; it does not change the active model.</p>
@@ -117,11 +158,15 @@
                 <select name="training_language">
                     <option value="">Choose the language</option>
                     @foreach (['en' => 'English', 'tl' => 'Tagalog', 'ceb' => 'Bisaya / Cebuano', 'mixed' => 'Mixed language'] as $value => $label)
-                        <option value="{{ $value }}" @selected($isSubmittedReview && old('training_language') === $value)>{{ $label }}</option>
+                        <option value="{{ $value }}" @selected($trainingInputMatches && old('training_language') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
             </label>
         </div>
+        @if ($simplifiedReview)
+                </div>
+            </details>
+        @endif
         @if ($isSubmittedReview)
             @error('severity_review_label')<p role="alert">{{ $message }}</p>@enderror
             @error('severity_review_notes')<p role="alert">{{ $message }}</p>@enderror
@@ -131,7 +176,7 @@
             @error('training_description_sha256')<p role="alert">{{ $message }}</p>@enderror
             @error('training_incident_type')<p role="alert">{{ $message }}</p>@enderror
         @endif
-        <button type="submit" class="btn btn-primary">{{ $reviewAiSuggestion ? 'Confirm severity' : 'Save admin assessment' }}</button>
+        <button type="submit" class="btn btn-primary">{{ $simplifiedReview ? 'Save assessment' : ($reviewAiSuggestion ? 'Confirm severity' : 'Save admin assessment') }}</button>
     </form>
 </div>
 <div class="divider"></div>
