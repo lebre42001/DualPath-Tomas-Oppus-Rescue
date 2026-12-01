@@ -49,7 +49,7 @@ class IncidentReportAuditTest extends TestCase
             $this->assertFalse($audits[1]->imported);
             $this->assertSame('resolved', $audits[2]->status_after);
         }
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Admin report audit history')
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Admin activity')
             ->assertSee('NODE_2')->assertSee('Review started.')->assertSee('Confirmed after reading the description.');
     }
 

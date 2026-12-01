@@ -136,6 +136,14 @@ body.admin-portal .command-mini-metrics { grid-template-columns: repeat(2, minma
 body.admin-portal .command-mini-metrics strong { font-size: 1.5rem; }
 body.admin-portal .command-mini-metrics span { font-size: .8125rem; letter-spacing: .02em; }
 body.admin-portal .command-empty-state.compact { min-height: 0; }
+body.admin-portal .overview-dashboard .panel-title { font-size: 1.0625rem; font-weight: 700; }
+body.admin-portal .overview-dashboard .command-review-meta .tag-row > strong { display: none; }
+body.admin-portal .overview-dashboard .command-review-meta [data-ai-analysis-layout="compact"] { gap: 4px; }
+body.admin-portal .overview-dashboard .command-review-meta p { font-size: .8125rem; }
+body.admin-portal .overview-dashboard .command-mini-metrics span { text-transform: none; letter-spacing: 0; }
+body.admin-portal .overview-dashboard .command-review-footer > span { font-weight: 400; font-size: .8125rem; }
+body.admin-portal .overview-dashboard .command-review-main .incident-code { font-size: .75rem; letter-spacing: .03em; overflow-wrap: anywhere; }
+body.admin-portal .overview-dashboard .command-review-card .detail-copy { margin: 0; overflow-wrap: anywhere; }
 
 body.admin-portal .command-audit-table { min-width: 0; table-layout: fixed; }
 body.admin-portal .command-audit-table th { font-size: .8125rem; letter-spacing: .02em; padding: 0 12px 4px; }

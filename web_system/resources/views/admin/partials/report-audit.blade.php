@@ -1,11 +1,9 @@
 <article class="panel command-compact-panel command-audit-panel" id="report-audit-history">
     <div class="panel-head command-panel-head">
         <div class="panel-heading">
-            <p class="panel-kicker">Incident Action History</p>
-            <h2 class="panel-title">Admin report audit history</h2>
-            <p class="section-copy">Latest 6 actions across Online and LoRa reports. History remains after deletion. Times use Asia/Manila.</p>
+            <h2 class="panel-title">Admin activity</h2>
         </div>
-        <span class="tag neutral">{{ $auditTrail->total() }} actions</span>
+        <span class="tag neutral">{{ $auditTrail->total() }} {{ $auditTrail->total() === 1 ? 'action' : 'actions' }}</span>
     </div>
     <div class="command-table-wrap">
         <table class="command-audit-table">
@@ -14,7 +12,7 @@
         </table>
     </div>
     <div class="audit-history-footer">
-        <span>Showing {{ $auditTrail->count() }} latest actions · {{ $auditTrail->total() }} total</span>
+        <span>{{ $auditTrail->count() }} of {{ $auditTrail->total() }} {{ $auditTrail->total() === 1 ? 'action' : 'actions' }}</span>
         <button type="button" class="btn btn-secondary" data-audit-history-open aria-haspopup="dialog" aria-controls="audit-history-dialog">View all</button>
     </div>
 </article>

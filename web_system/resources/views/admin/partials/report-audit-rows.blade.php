@@ -7,12 +7,12 @@
         $after = $statusLabels[$entry->status_after] ?? ($entry->status_after ?: 'Not recorded');
     @endphp
     <tr class="command-audit-row" data-command-audit-row data-command-audit-title="{{ $entryTitle }}" tabindex="0" role="button" aria-label="View audit details for {{ $entryTitle }}">
-        <td data-label="Action"><div class="audit-action-title">@if ($auditSelectable ?? false)<input type="checkbox" data-audit-select="{{ $entry->id }}" aria-label="Select audit #{{ $entry->id }}: {{ $entryTitle }}">@endif<strong>{{ $entry->label }}</strong></div><span>{{ \Illuminate\Support\Str::limit($entry->notes ?: 'View action details', 80) }}</span><a class="audit-row-print" href="{{ route('admin.report-audit.print', ['audit_ids' => $entry->id]) }}" target="_blank" rel="noopener">Print</a></td>
+        <td data-label="Action"><div class="audit-action-title">@if ($auditSelectable ?? false)<input type="checkbox" data-audit-select="{{ $entry->id }}" aria-label="Select audit #{{ $entry->id }}: {{ $entryTitle }}">@endif<strong>{{ $entry->label }}</strong></div>@if ($entry->notes)<span>{{ \Illuminate\Support\Str::limit($entry->notes, 80) }}</span>@endif<a class="audit-row-print" href="{{ route('admin.report-audit.print', ['audit_ids' => $entry->id]) }}" target="_blank" rel="noopener">Print</a></td>
         <td data-label="Incident"><strong>{{ $entry->incident_type }}</strong><span>{{ $entry->report_code }}</span>@unless ($entry->report)<span>Report deleted</span>@endunless</td>
         <td data-label="Source"><span class="tag {{ $entry->transmission_type === 'lora' ? 'amber' : 'blue' }}">{{ $entry->transmission_type === 'lora' ? 'LoRa' : 'Online' }}</span>@if ($entry->node_id)<span>{{ $entry->node_id }}</span>@endif</td>
         <td data-label="Status"><strong>{{ $after }}</strong>@if ($entry->status_before && $entry->status_before !== $entry->status_after)<span>From {{ $before }}</span>@endif</td>
-        <td data-label="Actor"><strong>{{ $entry->actor_name }}</strong><span>{{ $entry->actor_role }}{{ $entry->actor_id ? ' #'.$entry->actor_id : '' }}</span></td>
-        <td data-label="Time"><strong>{{ $at?->diffForHumans() ?? 'Not recorded' }}</strong><span>{{ $at?->format('M d, Y h:i:s A T') }}</span>
+        <td data-label="Actor"><strong>{{ $entry->actor_name }}</strong></td>
+        <td data-label="Time"><strong>{{ $at?->diffForHumans() ?? 'Not recorded' }}</strong><span>{{ $at?->format('M d, Y h:i A') }}</span>
             <template data-command-audit-template>
                 <div class="command-audit-modal-grid">
                     <article class="detail-card"><span class="incident-code">Action</span><strong>{{ $entry->label }}</strong><p>{{ $entry->report_code }} · {{ $entry->incident_type }}</p></article>

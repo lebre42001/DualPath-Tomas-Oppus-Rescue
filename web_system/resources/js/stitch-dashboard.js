@@ -185,6 +185,7 @@ function initializeMaps() {
 function initializeNodeMapRefresh(state) {
     let refreshing = false;
     const status = state.element.closest('.command-map-panel')?.querySelector('[data-node-map-status]');
+    const compactCaption = state.element.dataset.nodeMapCaption === 'compact';
     const refresh = async () => {
         if (refreshing || document.hidden || !state.element.isConnected) return;
         refreshing = true;
@@ -208,12 +209,23 @@ function initializeNodeMapRefresh(state) {
             payload.points.forEach(point => upsertMarker(state, point));
             if (wasEmpty && payload.points.length) fitMap(state);
             if (status) {
-                status.textContent = `${payload.points.length} of ${payload.totalNodes} node locations set · status updates every 5 sec`;
+                const caption = compactCaption ? `${payload.points.length}/${payload.totalNodes} mapped`
+                    : `${payload.points.length} of ${payload.totalNodes} node locations set · status updates every 5 sec`;
+                if (status.textContent !== caption) status.textContent = caption;
+                if (compactCaption) {
+                    status.title = `${payload.points.length} of ${payload.totalNodes} installed node locations, including offline nodes. Status updates every 5 seconds.`;
+                    status.setAttribute('aria-label', status.title);
+                }
                 status.dataset.state = 'live';
             }
         } catch {
             if (status) {
-                status.textContent = 'Node updates unavailable · showing last received positions';
+                const caption = compactCaption ? 'Last locations' : 'Node updates unavailable · showing last received positions';
+                if (status.textContent !== caption) status.textContent = caption;
+                if (compactCaption) {
+                    status.title = 'Node updates unavailable. Showing last received node locations, including offline nodes.';
+                    status.setAttribute('aria-label', status.title);
+                }
                 status.dataset.state = 'error';
             }
         } finally {
