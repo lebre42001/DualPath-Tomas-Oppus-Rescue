@@ -7,6 +7,7 @@ use App\Models\IncidentReport;
 use App\Services\AiTrainingFeedbackRecorder;
 use App\Support\CivilianSeverityAssessment;
 use App\Support\IncidentFeedBroadcaster;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 class IncidentSeverityReviewController extends Controller
 {
-    public function __invoke(Request $request, IncidentReport $incidentReport): RedirectResponse
+    public function __invoke(Request $request, IncidentReport $incidentReport): RedirectResponse|JsonResponse
     {
         abort_unless($request->user()?->is_admin, 403);
 
@@ -101,6 +102,31 @@ class IncidentSeverityReviewController extends Controller
 
         IncidentFeedBroadcaster::dispatch($report, 'severity_reviewed');
 
-        return back()->with('status', 'Description severity review saved.')->with('ai_review_report_id', $report->id);
+        if ($request->expectsJson()) {
+            $report->loadMissing(['reporter', 'assignedResponder']);
+            // A successful save renders the committed assessment, rather than
+            // replaying an earlier validation redirect's input or consent.
+            $session = $request->hasSession() ? $request->session() : null;
+            $hadOldInput = $session?->has('_old_input') ?? false;
+            $oldInput = $session?->get('_old_input');
+            $session?->forget('_old_input');
+            try {
+                return response()->json([
+                    'report_id' => $report->id,
+                    'message' => 'Assessment saved.',
+                    'current_severity_category' => $report->current_severity_category,
+                    'analysis_html' => view('reports.partials.ai-analysis', ['report' => $report])->render(),
+                    'compact_html' => view('reports.partials.ai-analysis', ['report' => $report, 'compact' => true])->render(),
+                    'review_html' => view('reports.partials.severity-review-form', ['report' => $report])->render(),
+                    'simple_review_html' => view('reports.partials.severity-review-form', ['report' => $report, 'simplifiedReview' => true])->render(),
+                ], 200, ['Cache-Control' => 'private, no-store']);
+            } finally {
+                if ($hadOldInput) {
+                    $session->put('_old_input', $oldInput);
+                }
+            }
+        }
+
+        return back()->with('status', 'Assessment saved.')->with('ai_review_report_id', $report->id);
     }
 }

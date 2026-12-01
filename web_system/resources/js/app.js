@@ -22,6 +22,7 @@ import './admin-system-log';
 import './admin-notifications';
 import './report-index';
 import './report-ai-analysis';
+import './report-assessment';
 import './profile-page';
 import './settings-page';
 import './lora-node-restarts';

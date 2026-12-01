@@ -32,9 +32,15 @@
         && ! $trainingInputMatches;
     $trainingOpen = $isSubmittedReview && (old('approve_ai_training') || filled(old('training_language'))
         || $errors->hasAny(['approve_ai_training', 'training_language', 'training_description_sha256', 'training_incident_type']));
+    $assessmentState = $isSubmittedReview ? 'unsaved' : ($textReview ? 'saved' : '');
+    $assessmentBaseline = [
+        'severity_review_label' => $textReview['reviewed_label'] ?? $reviewAiSuggestion['label'] ?? $report->ai_top_category['key'] ?? '',
+        'severity_review_notes' => $textReview['review_notes'] ?? '',
+        'severity_public_note' => $textReview['public_note'] ?? '',
+    ];
 @endphp
 
-<div class="stack" data-severity-review data-severity-review-for="{{ $report->id }}" data-severity-review-mode="{{ $simplifiedReview ? 'simple' : 'full' }}">
+<div class="stack" data-severity-review data-severity-review-for="{{ $report->id }}" data-severity-review-mode="{{ $simplifiedReview ? 'simple' : 'full' }}" data-assessment-saved="{{ $textReview ? 'true' : 'false' }}">
     @if ($simplifiedReview)
         <details class="review-secondary-details" @if ($errors->hasAny(['ai_analysis', 'ai_suggestion'])) open @endif>
             <summary>AI details</summary>
@@ -101,7 +107,7 @@
             </div>
         </details>
     @endif
-    <form method="POST" action="{{ route('reports.severity-review', $report) }}" class="stack">
+    <form method="POST" action="{{ route('reports.severity-review', $report) }}" class="stack" data-assessment-form data-report-id="{{ $report->id }}" data-assessment-baseline="{{ json_encode($assessmentBaseline) }}">
         @csrf
         <input type="hidden" name="severity_review_report_id" value="{{ $report->id }}">
         <input type="hidden" name="training_description_sha256" value="{{ $currentTrainingDescriptionHash }}">
@@ -168,15 +174,19 @@
             </details>
         @endif
         @if ($isSubmittedReview)
-            @error('severity_review_label')<p role="alert">{{ $message }}</p>@enderror
-            @error('severity_review_notes')<p role="alert">{{ $message }}</p>@enderror
-            @error('severity_public_note')<p role="alert">{{ $message }}</p>@enderror
-            @error('approve_ai_training')<p role="alert">{{ $message }}</p>@enderror
-            @error('training_language')<p role="alert">{{ $message }}</p>@enderror
-            @error('training_description_sha256')<p role="alert">{{ $message }}</p>@enderror
-            @error('training_incident_type')<p role="alert">{{ $message }}</p>@enderror
+            @error('severity_review_label')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('severity_review_notes')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('severity_public_note')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('approve_ai_training')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('training_language')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('training_description_sha256')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
+            @error('training_incident_type')<p role="alert" data-assessment-error>{{ $message }}</p>@enderror
         @endif
-        <button type="submit" class="btn btn-primary">{{ $simplifiedReview ? 'Save assessment' : ($reviewAiSuggestion ? 'Confirm severity' : 'Save admin assessment') }}</button>
+        <p class="assessment-feedback" data-assessment-feedback data-assessment-state="{{ $assessmentState }}" role="status" aria-live="polite" @if ($assessmentState === '') hidden @endif>{{ $assessmentState === 'saved' ? 'Assessment saved.' : ($assessmentState === 'unsaved' ? 'Unsaved changes.' : '') }}</p>
+        <div class="action-row assessment-actions">
+            <button type="submit" class="btn btn-primary">{{ $simplifiedReview ? 'Save assessment' : ($reviewAiSuggestion ? 'Confirm severity' : 'Save admin assessment') }}</button>
+            <button type="button" class="btn btn-secondary" data-assessment-cancel aria-label="Cancel assessment changes">Cancel</button>
+        </div>
     </form>
 </div>
 <div class="divider"></div>
