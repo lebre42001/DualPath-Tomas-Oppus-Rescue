@@ -49,5 +49,17 @@ int main(){
   assert(!reportConsumeConfirmation(2,body,token));assert(!reportConsumeConfirmation(1,body+"changed",token));
   assert(reportConsumeConfirmation(1,body,token));assert(!reportConsumeConfirmation(1,body,token));
   token=reportPrepare(1,body);fakeClock+=120000;assert(!reportConsumeConfirmation(1,body,token));
+  for(auto& confirmation:reportConfirmations)confirmation=ReportConfirmation{};
+  String phoneTokens[8];
+  for(uint32_t phone=0;phone<8;++phone){
+    phoneTokens[phone]=reportPrepare(100+phone,body+String(phone));
+    assert(phoneTokens[phone].length()==22);
+  }
+  assert(!reportPrepare(999,body).length()); // A ninth unexpired confirmation never replaces another phone.
+  for(uint32_t phone=0;phone<8;++phone){
+    assert(!reportConsumeConfirmation(100+(phone+1)%8,body+String(phone),phoneTokens[phone]));
+    assert(reportConsumeConfirmation(100+phone,body+String(phone),phoneTokens[phone]));
+    assert(!reportConsumeConfirmation(100+phone,body+String(phone),phoneTokens[phone]));
+  }
   std::cout<<"PASS: HMAC vector, origin isolation, mutable routes, durable SOS replay, ACK integrity, authenticated frames, counter reboot/write failure, full mesh radio budget, cooldown/rollover/capacity, one-use confirmation.\n";
 }

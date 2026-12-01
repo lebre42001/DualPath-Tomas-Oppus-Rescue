@@ -6,7 +6,7 @@ if (-not $Compiler) {
     $Compiler = if ($installed) { $installed.Source } else { Join-Path $repo 'tool/runtime/host-compiler/python/ziglang/zig.exe' }
 }
 $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Arduino/GatewayNode1/GatewayNode1.ino') -Raw
-$functions = foreach ($name in @('startGatewayApiWorker', 'requestApi', 'collectLateApiResult')) {
+$functions = foreach ($name in @('serviceLocalPortal', 'startGatewayApiWorker', 'requestApi', 'collectLateApiResult')) {
     $match = [regex]::Match($source, '(?ms)^(?:void|bool)\s+' + $name + '\([^)]*\)\s*\{.*?^\}')
     if (-not $match.Success) { throw "Missing runtime function: $name" }
     $match.Value
@@ -31,13 +31,15 @@ GatewayApiWork* inFlight=nullptr;GatewayApiWork* abandonedApiWork=nullptr;
 bool apiRequestBusy=false,apiWorkerReady=true,taskCreationSucceeds=true,queueCreationSucceeds=true;
 uint32_t apiRequestSequence=0,activeApiStartedMs=0,lastApiFinishedMs=0,lastWorkerStartMs=0;
 uint8_t workerStartAttempts=0;
-int lastApiStatusCode=0,completionStatus=200,radioPasses=0,portalPasses=0;
+int lastApiStatusCode=0,completionStatus=200,radioPasses=0,portalPasses=0,dnsPasses=0;
 uint32_t completionDelay=0,lastServerSuccessMs=0,websiteRoundTripAtMs=0;
 long websiteRoundTripMs=-1;String gatewayStatus,websiteRoundTripSample;
 const char* SERVER_BASE_URL="https://example.test";
 constexpr int pdTRUE=1,pdPASS=1,WL_CONNECTED=3;
 struct Wifi {int status(){return WL_CONNECTED;}} WiFi;
-struct Dummy {void println(const String&){} void handleClient(){++portalPasses;}} Serial,localServer;
+struct Dummy {void println(const String&){} } Serial;
+struct FakeLocalServer {void handleClient(){++portalPasses;}} localServer;
+struct FakeDns {void processNextRequest(){++dnsPasses;}} dnsServer;
 struct HTTPClient {static String errorToString(int){return "unavailable";}};
 bool isConfigured(){return true;}
 String extractJsonString(const String&,const String&){return "";}
@@ -57,13 +59,13 @@ int xQueueReceive(QueueHandle_t,GatewayApiWork** work,int){
 void reset(uint32_t now=0){
   assert(!inFlight&&!abandonedApiWork&&GatewayApiWork::alive==0);
   fakeClock=now;apiRequestBusy=false;apiWorkerReady=true;apiRequestSequence=0;
-  lastServerSuccessMs=0;lastApiStatusCode=0;completionStatus=200;completionDelay=0;radioPasses=portalPasses=0;
+  lastServerSuccessMs=0;lastApiStatusCode=0;completionStatus=200;completionDelay=0;radioPasses=portalPasses=dnsPasses=0;
 }
 int main(){
   String response;
   reset();completionDelay=14000;assert(requestApi("POST","/alerts","test",response));
-  assert(fakeClock==14000&&radioPasses>=6000&&portalPasses==0&&GatewayApiWork::alive==0&&!apiRequestBusy);
-  std::cout<<"PASS actual caller services radio during HTTP wait without reentering synchronous WebServer.\n";
+  assert(fakeClock==14000&&radioPasses>=6000&&portalPasses==radioPasses&&dnsPasses==portalPasses&&GatewayApiWork::alive==0&&!apiRequestBusy);
+  std::cout<<"PASS actual caller services radio, local HTTP and captive DNS during HTTP wait.\n";
   for(int failure:{-1,401,500}){reset();completionDelay=7000;completionStatus=failure;assert(!requestApi("POST","/alerts","test",response));
     assert(!apiRequestBusy&&!inFlight&&!NodeRecovery::workerStalled(fakeClock,apiRequestBusy,activeApiStartedMs));}
   reset();completionDelay=40000;assert(!requestApi("POST","/alerts","test",response));

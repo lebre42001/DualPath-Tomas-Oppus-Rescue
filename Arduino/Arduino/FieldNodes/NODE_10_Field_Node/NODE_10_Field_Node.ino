@@ -35,6 +35,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
+#include "local_wifi.h"
 #include <Preferences.h>
 #include <SPI.h>
 #include <LoRa.h>
@@ -335,6 +336,7 @@ async function refresh(){try{
     b.textContent='QUEUE EMERGENCY';document.getElementById('hint').textContent='No confirmed server route. The report will be stored and sent automatically once a route becomes available.';
   }
   if(window.renderReportResponses)window.renderReportResponses(x.responses||[]);
+  return x;
 }catch(e){}}
 
 </script>
@@ -1147,9 +1149,9 @@ void handleLocalSend() {
 
   if (serverRouteAvailable()) {
     trySendPending();
-    localServer.send(200, "text/plain", "Report saved. Radio delivery is pending; this node will retry automatically. Wait for the server receipt in Latest report.");
+    localServer.send(200, "text/plain", "Report " + msgId + " saved. Delivery is pending and retries automatically. Match this ID in the node's report updates for the server receipt.");
   } else {
-    localServer.send(200, "text/plain", "No confirmed server route. Report saved on this node and will auto-send when a route becomes available.");
+    localServer.send(200, "text/plain", "Report " + msgId + " saved. No server route yet; it will auto-send when a route becomes available. Keep this ID to check the node's report updates.");
   }
 }
 
@@ -1169,6 +1171,7 @@ void handleLocalStatus() {
   const int displayActiveCount = networkCountFresh ? activeNodeCount : nearbyCount;
 
   String json = "{";
+  json += AksyResPortal::statusFields();
   json += AksyResRadio::statusFields();
   json += meshRadio.statusFields();
   json += meshRadioPort.statusFields();
@@ -1222,13 +1225,8 @@ void handleLocalStatus() {
 // =====================================================
 
 void startLocalWiFi() {
-  WiFi.mode(WIFI_AP);
-  const IPAddress apIP(192, 168, 4, 1);
-  if (!WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0), IPAddress(), apIP)) {
-    Serial.println("WARN: Could not advertise the local DNS server to Wi-Fi clients.");
-  }
-  // Omitting the passphrase creates an open AP for civilian emergency access.
-  if (!WiFi.softAP(LOCAL_AP_SSID.c_str())) {
+  const auto access = AksyResPortal::startWiFi(NODE_NUMBER, LOCAL_AP_SSID.c_str());
+  if (!access.started) {
     Serial.println("ERROR: Could not start the open local Wi-Fi access point.");
     return;
   }
@@ -1239,6 +1237,8 @@ void startLocalWiFi() {
   Serial.print("Local Wi-Fi: ");
   Serial.println(LOCAL_AP_SSID);
   Serial.println("Wi-Fi access: OPEN (no password required)");
+  Serial.println("[WIFI] wifi-multiclient-20261201; limit " + String(AksyResPortal::maxClients) +
+    "; channel " + String(WiFi.channel()) + "; compatibility " + String(access.compatible ? "ready" : "check settings"));
   Serial.print("Local dashboard: http://");
   Serial.println(WiFi.softAPIP());
 }

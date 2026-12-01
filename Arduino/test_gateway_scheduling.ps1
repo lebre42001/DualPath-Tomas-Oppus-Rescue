@@ -8,7 +8,7 @@ if (-not $Compiler) {
     $Compiler = if ($installed) { $installed.Source } else { Join-Path $repo 'tool/runtime/host-compiler/python/ziglang/zig.exe' }
 }
 $source = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'Arduino/GatewayNode1/GatewayNode1.ino')
-$functions = foreach ($name in @('onRadioTransmitted','confirmTransmittedAcknowledgmentIfNeeded','pollPendingAcknowledgmentIfNeeded','loop')) {
+$functions = foreach ($name in @('serviceLocalPortal','onRadioTransmitted','confirmTransmittedAcknowledgmentIfNeeded','pollPendingAcknowledgmentIfNeeded','loop')) {
     $match = [regex]::Match($source, '(?ms)^void\s+' + $name + '\([^)]*\)\s*\{.*?^\}')
     if (-not $match.Success) { throw "Missing firmware function: $name" }
     $match.Value
@@ -35,10 +35,12 @@ bool ackConfirmAttempted=false,batchHeartbeatsSupported=true;
 uint32_t lastAckConfirmAttemptMs=0,lastAckPollMs=0,lastApiFinishedMs=0,lastHeartbeatMs=0,apiRequestSequence=0;
 int lastApiStatusCode=0; uint8_t nextApiTask=0;
 bool remoteBusy=false,localBusy=false,earlyFailure=false;
-int httpStatus=200,sosCalls=0,localCalls=0,ackCalls=0,confirmCalls=0,radioCalls=0;
+int httpStatus=200,sosCalls=0,localCalls=0,ackCalls=0,confirmCalls=0,radioCalls=0,portalCalls=0,dnsCalls=0;
 String pendingPacket,pendingId,pendingToken;
 std::vector<uint32_t> confirmTimes;
-struct Dummy { void processNextRequest(){} void handleClient(){} void println(const String&){} } dnsServer,localServer,Serial;
+struct Dummy { void println(const String&){} } Serial;
+struct FakeDns { void processNextRequest(){++dnsCalls;} } dnsServer;
+struct FakeLocalServer { void handleClient(){++portalCalls;} } localServer;
 struct Radio { bool busyFlag=false; bool busy(){return busyFlag;} bool finalAckPending(){return busyFlag;} } meshRadio;
 struct Restart {bool armed=false;bool guardStarted(){return false;}bool executionFresh(uint32_t){return false;}bool cancel(Preferences&){return false;}bool restartDue(uint32_t){return false;}String dueReceipt(uint32_t){return "";}} gatewayRestart;
 bool restartCommandFresh(int){return false;}
@@ -79,7 +81,7 @@ void reset(){
   radioAckToConfirm="";radioAckConfirmToken="";radioAckQueuedPacket="";radioAckQueuedToken="";lastRadioAckNotified="";
   pendingPacket="";pendingId="";pendingToken="";latestMsgId="";pendingLocalMsgId="";
   remoteBusy=false;localBusy=false;earlyFailure=false;meshRadio.busyFlag=false;lastAckPollMs=0;
-  sosCalls=localCalls=ackCalls=confirmCalls=radioCalls=0;confirmTimes.clear();
+  sosCalls=localCalls=ackCalls=confirmCalls=radioCalls=portalCalls=dnsCalls=0;confirmTimes.clear();
 }
 String report(int n){return "SOS|NODE_1-"+String(n)+"|NODE_1|1794000000|R|Collision|NA|0|12|NODE_1|Bridge|signed";}
 String response(int n,const String& at="2026-11-07T10:00:00Z",const String& text="Team responding"){
@@ -88,8 +90,8 @@ String response(int n,const String& at="2026-11-07T10:00:00Z",const String& text
 int main(){
   reset();remoteBusy=localBusy=true;
   for(int n=0;n<20000;++n)loop();
-  assert(sosCalls>10&&localCalls>10&&ackCalls>10&&radioCalls==20000);
-  std::cout<<"PASS continuous SOS traffic still services local reports and admin ACK polling.\n";
+  assert(sosCalls>10&&localCalls>10&&ackCalls>10&&radioCalls==20000&&portalCalls==20000&&dnsCalls==portalCalls);
+  std::cout<<"PASS continuous SOS traffic still services local reports, portal/DNS and admin ACK polling.\n";
 
   reset();remoteBusy=localBusy=true;radioAckToConfirm="NODE_2-42";httpStatus=500;
   for(int n=0;n<20000;++n)loop();

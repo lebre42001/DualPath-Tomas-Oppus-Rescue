@@ -93,10 +93,17 @@ const char REPORT_GUARD_SCRIPT[] PROGMEM = R"guard(
     }catch(error){alert('Could not reach this node. Reconnect to its Wi-Fi and check Latest Report before retrying.')}
     finally{busy=false;byId('confirmSend').disabled=false;await refresh();paint()}
   };
+  const latestHeading=byId('msgid')?.closest?.('.card')?.querySelector?.('h3');
+  if(latestHeading)latestHeading.textContent='Latest report on this node';
   const originalRefresh=window.refresh;
-  window.refresh=async()=>{
-    await originalRefresh();
-    try{const response=await fetch('/status',{cache:'no-store'});lastStatus=await response.json();retryUntil=Date.now()+Number(lastStatus.retry_after_seconds||0)*1000;
+  let refreshInFlight=null;
+  window.refresh=()=>{
+    if(document.hidden)return Promise.resolve(null);
+    if(refreshInFlight)return refreshInFlight;
+    refreshInFlight=(async()=>{
+    try{const status=await originalRefresh();
+      if(!status||typeof status!=='object')return null;
+      lastStatus=status;retryUntil=Date.now()+Number(lastStatus.retry_after_seconds||0)*1000;
       if(lastStatus.radio_profile){
         const age=lastStatus.radio_last_age_ms;
         const last=age==null?'No authenticated packet received yet.':'Last packet from NODE_'+lastStatus.radio_last_sender+': '+lastStatus.radio_last_rssi+' dBm; SNR '+lastStatus.radio_last_snr+' dB; '+Math.floor(age/1000)+'s ago'+(age>40000?' (historical reading)':'')+'.\nFrequency error: '+lastStatus.radio_last_frequency_error_hz+' Hz.';
@@ -107,11 +114,16 @@ const char REPORT_GUARD_SCRIPT[] PROGMEM = R"guard(
       }
       if(lastStatus.created_at&&/^\d+$/.test(lastStatus.created_at))byId('created').textContent=new Date(Number(lastStatus.created_at)*1000).toLocaleString();
       if(lastStatus.verification)byId('status').textContent=(lastStatus.report_status||'')+' · '+lastStatus.verification;
-    }catch(error){}paint();
+      return status;
+    }catch(error){return null}finally{paint()}
+    })().finally(()=>{refreshInFlight=null});
+    return refreshInFlight;
   };
-  // Original interval captures its old callback; a fresh lightweight update
-  // also keeps report delivery and queue capacity visible while reports are pending.
-  setInterval(()=>window.refresh(),2000);window.refresh();
+  // The base refresh returns its one status response. Slow polls share one
+  // request instead of building a backlog as more phones use the portal.
+  setInterval(()=>{void window.refresh()},2000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void window.refresh()});
+  void window.refresh();
 })();
 </script>
 )guard";

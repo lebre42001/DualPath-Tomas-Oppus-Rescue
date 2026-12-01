@@ -18,6 +18,7 @@
 #include <WiFiClientSecure.h>
 #include <WebServer.h>
 #include <DNSServer.h>
+#include "local_wifi.h"
 #include <Preferences.h>
 #include <SPI.h>
 #include <LoRa.h>
@@ -91,6 +92,7 @@ LocalResponses localResponses;
 String lastLocalAttemptId = "";
 MeshSX127xPort meshRadioPort;
 void onRadioTransmitted(const String& packet);
+void serviceLocalPortal();
 MeshLink::Pump<MeshSX127xPort> meshRadio(meshRadioPort,onRadioTransmitted);
 String radioAckToConfirm;
 String radioAckConfirmToken, radioAckQueuedPacket, radioAckQueuedToken, lastRadioAckNotified;
@@ -210,6 +212,7 @@ async function refresh(){try{
   $('msgid').textContent=x.message_id||'None';$('created').textContent=responseTime(x.created_at);$('status').textContent=x.report_status||'None';$('ack').textContent=x.ack_message||'None';
   $('hint').textContent=x.server_online?'Server available.':'Server unavailable; NODE 1 will retry saved reports.';
   renderResponses(Array.isArray(x.responses)?x.responses:[]);
+  return x;
 }catch(e){}}
 
 </script></body></html>
@@ -438,6 +441,7 @@ bool requestApi(const String& method, const String& path, const String& body, St
     // Only this task touches LoRa, peer state, security counters and NVS.
     // Incoming SOS is durably queued, never recursively sent over HTTPS here.
     serviceGatewayRadio();
+    serviceLocalPortal();
     if (NodeRecovery::callerExpired(millis(), activeApiStartedMs)) {
       // The worker still owns this pointer. Never free/cancel it underneath an
       // HTTP/TLS call; late completion is collected by the main loop instead.
@@ -817,17 +821,15 @@ void handleLocalEmergency() {
   prefs.putString("latest_status", latestReportStatus); prefs.remove("latest_ack"); prefs.remove("latest_ack_at");
   prefs.remove("pending_packet"); prefs.remove("pending_msg");
 
-  submitLocalReport();
-  if (localOutbox.isReceived(latestMsgId)) {
-    localServer.send(200, "text/plain", "Emergency report reached the Laravel server. Waiting for responder acknowledgment. You may submit another separate incident.");
-  } else {
-    localServer.send(200, "text/plain", "Server unavailable. NODE 1 saved the report and will retry automatically.");
-  }
+  // Return after durable storage. The normal API scheduler submits this queue;
+  // one phone's HTTPS delivery must not hold another phone's /send request.
+  localServer.send(200, "text/plain", "Report " + msgId + " saved on NODE 1. Delivery is pending and retries automatically. Match this ID in the node's report updates for the server receipt.");
 }
 
 void handleLocalStatus() {
   const bool online = serverRouteAvailable();
   String json = "{";
+  json += AksyResPortal::statusFields();
   json += AksyResRadio::statusFields();
   json += meshRadio.statusFields();
   json += meshRadioPort.statusFields();
@@ -1385,8 +1387,9 @@ void setup() {
 
   updateLedIndicators();  // Restore the pending indicator after a reboot.
 
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(LOCAL_AP_SSID, LOCAL_AP_PASSWORD);
+  const auto access = AksyResPortal::startWiFi(1, LOCAL_AP_SSID, LOCAL_AP_PASSWORD, true);
+  Serial.println("[WIFI] wifi-multiclient-20261201; limit " + String(AksyResPortal::maxClients) +
+    "; AP " + String(access.started ? "ready" : "failed") + "; compatibility " + String(access.compatible ? "ready" : "check settings"));
   Serial.println("NODE_1 local dashboard: http://" + WiFi.softAPIP().toString());
   startCaptivePortal();
   connectRouter();
@@ -1409,9 +1412,19 @@ void setup() {
   Serial.println("NODE_1 Laravel LoRa gateway ready.");
 }
 
-void loop() {
+void serviceLocalPortal() {
+  // API waits also service local users. Never re-enter WebServer from one of
+  // its own handlers, even if a future handler calls requestApi().
+  static bool servicing = false;
+  if (servicing) return;
+  servicing = true;
   dnsServer.processNextRequest();
   localServer.handleClient();
+  servicing = false;
+}
+
+void loop() {
+  serviceLocalPortal();
   serviceAutomaticRecovery();
 
   connectRouter();

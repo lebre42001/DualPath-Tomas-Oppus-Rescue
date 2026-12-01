@@ -1,11 +1,12 @@
 #pragma once
 #include <Arduino.h>
+#include "local_portal_config.h"
 
 // New incidents have no timed cooldown. One-use, body-bound confirmation,
 // authenticated radio frames and durable queue capacity remain enforced.
 static uint32_t reportBlocked = 0, reportLastBlockedAt = 0;
 struct ReportConfirmation { uint32_t address = 0, at = 0; String digest, token; };
-static ReportConfirmation reportConfirmations[8];
+static ReportConfirmation reportConfirmations[AksyResPortal::maxClients];
 static String reportConfirmationBody(String message, String landmark, String type, String created) {
   message.trim(); landmark.trim(); created.trim();
   return "CONFIRM2|" + type + "|" + created + "|" + message + "|" + landmark;

@@ -1,5 +1,9 @@
 # Arduino LoRa Hardware Integration
 
+**Multiple phones per node:** [WIFI_CLIENTS.md](WIFI_CLIENTS.md) covers the
+`wifi-multiclient-20261201` eight-device Wi-Fi configuration, Android connection
+steps, diagnostics, required board uploads and physical acceptance tests.
+
 **Remote node restart:** [REMOTE_RESTART.md](REMOTE_RESTART.md) explains the
 admin LoRa Mesh Restart action, capability checks, signed targeted commands,
 post-boot confirmation, retained pending reports, and the required physical
@@ -316,7 +320,8 @@ Ready-to-upload sketches are generated in `Arduino/Arduino/FieldNodes/` for NODE
 
 NODE_2 through NODE_10 expose open Wi-Fi access points: users connect without
 entering a password. No field-node secrets header or password setup is needed.
-The shared source calls `WiFi.softAP(LOCAL_AP_SSID.c_str())` without a passphrase.
+The shared `local_wifi.h` helper keeps the field-node passphrase unset and
+explicitly allows eight clients; see [WIFI_CLIENTS.md](WIFI_CLIENTS.md).
 
 If the shared field-node template changes, regenerate all nine sketches from the repository root:
 
