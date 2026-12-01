@@ -125,10 +125,10 @@
         </div>
         <div class="field">
             <label>
-                {{ $simplifiedReview ? 'Review note' : 'Reason for this text review' }}
+                {{ $simplifiedReview ? 'Review note (internal)' : 'Reason for this text review' }}
+                <small class="block">Not sent to the sender.</small>
                 <textarea name="severity_review_notes" class="textarea" required maxlength="1000" rows="3" placeholder="Describe the supporting text or the information that is missing.">{{ $isSubmittedReview ? old('severity_review_notes') : ($textReview['review_notes'] ?? '') }}</textarea>
             </label>
-            <p>{{ $simplifiedReview ? 'Internal note; not sent to the sender.' : 'This internal review note is separate from the response message sent to the civilian.' }}</p>
         </div>
         @if ($simplifiedReview)
             <details class="review-secondary-details" @if ($publicNoteOpen) open @endif>
