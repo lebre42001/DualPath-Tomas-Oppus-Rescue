@@ -304,6 +304,15 @@ body.admin-portal .report-list-panel .incident-feed-row-ai > small {
     -webkit-line-clamp: unset;
 }
 
+body.admin-portal .report-list-panel .incident-feed-description {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: .8125rem;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 body.admin-portal .report-list-panel .incident-feed-row-main {
     align-items: flex-start;
     gap: 10px;

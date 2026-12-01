@@ -563,7 +563,7 @@
                                     @else
                                         <span>{{ $aiSourceLabel($report->operational_ai_source) }}</span>
                                         @include('reports.partials.ai-analysis', ['report' => $report, 'compact' => true])
-                                        <small>{{ \Illuminate\Support\Str::limit(\App\Support\ReportAssessmentSummary::forReport($report), 86) }}</small>
+                                        <p class="incident-feed-description">{{ \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', trim((string) $report->description)) ?: 'No description provided.', 110) }}</p>
                                     @endif
                                 </div>
                                 <div class="incident-feed-row-main">
