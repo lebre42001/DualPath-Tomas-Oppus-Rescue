@@ -19,6 +19,7 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include "local_wifi.h"
+#include "portal_browser.h"
 #include <Preferences.h>
 #include <SPI.h>
 #include <LoRa.h>
@@ -169,7 +170,7 @@ const char LOCAL_DASHBOARD[] PROGMEM = R"rawliteral(
 <meta name="theme-color" content="#116530"><title>LoRa Emergency NODE 1</title>
 <style>
 *{box-sizing:border-box}body{font:16px Arial,sans-serif;margin:0;background:#f4f7f5;color:#14251a}header{background:#116530;color:white;padding:18px;text-align:center}main{max-width:560px;margin:auto;padding:14px}.card{background:white;padding:16px;margin-bottom:12px;border-radius:14px;box-shadow:0 2px 8px #0001}.label{font-size:13px;color:#647168}.value{font-size:18px;font-weight:bold;margin:4px 0 11px}.ok{color:#13833c}.warn{color:#c67a00}.bad{color:#b52a25}select,textarea,button{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #ccd6cf;font-size:16px}textarea{min-height:84px}button{background:#116530;color:white;border:0;font-weight:bold}button:disabled{background:#8b948e}.small{font-size:13px;color:#666;margin-top:8px}.modal{display:none;position:fixed;z-index:10;inset:0;background:#0009;align-items:center;justify-content:center;padding:18px}.modal.show{display:flex}.box{background:#fff;width:100%;max-width:400px;padding:22px;border-radius:18px}.box h2{color:#116530}.ack{background:#f4f7f5;padding:12px;border-radius:10px;word-break:break-word}
-</style></head><body><header><h2>LoRa Emergency System</h2><div>Connected to NODE 1</div></header><main>
+</style></head><body><header><h2>LoRa Emergency System</h2><div>Connected to NODE 1</div><!--NODE_BROWSER--></header><main>
 <section class="card"><div class="label">Laravel server</div><div id="server" class="value">Checking...</div><div class="label">Nearby LoRa nodes</div><div id="peers">None detected</div><div class="label" style="margin-top:10px">Active nodes</div><div id="active" class="value">-- / 10</div></section>
 <section class="card"><h3>Emergency report</h3><select id="type"><option value="ROAD_ACCIDENT">Road Accident</option><option value="MEDICAL_EMERGENCY">Medical Emergency</option><option value="FIRE">Fire</option><option value="FLOOD">Flood</option><option value="SECURITY">Security</option><option value="OTHER">Other</option></select><textarea id="message" maxlength="70" placeholder="Describe the emergency briefly"></textarea><div class="small"><span id="remaining">70</span> characters remaining</div><button id="send" onclick="sendReport()">SEND EMERGENCY</button><div id="hint" class="small"></div></section>
 <section class="card"><h3>Latest report</h3><div class="label">Message ID</div><div id="msgid">None</div><div class="label" style="margin-top:8px">Submitted</div><div id="created">None</div><div class="label" style="margin-top:8px">Status</div><div id="status" class="value">None</div><div class="label">Responder message</div><div id="ack">None</div></section>
@@ -871,17 +872,13 @@ void handleLocalStatus() {
 }
 
 void redirectToDashboard() {
-  localServer.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
-  localServer.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-  localServer.sendHeader("Pragma", "no-cache");
-  localServer.sendHeader("Expires", "-1");
-  localServer.send(302, "text/plain", "");
+  AksyResPortal::redirectToDashboard(localServer);
 }
 
 void startCaptivePortal() {
   const IPAddress apIP = WiFi.softAPIP();
   dnsServer.start(DNS_PORT, "*", apIP);
-  localServer.on("/", HTTP_GET, []() { String page = FPSTR(LOCAL_DASHBOARD); page.replace("</body>", String(FPSTR(REPORT_GUARD_SCRIPT)) + "</body>"); localServer.sendHeader("Cache-Control", "no-store"); localServer.send(200, "text/html", page); });
+  localServer.on("/", HTTP_GET, []() { String page = FPSTR(LOCAL_DASHBOARD); AksyResPortal::addBrowserPanel(page); page.replace("</body>", String(FPSTR(REPORT_GUARD_SCRIPT)) + "</body>"); localServer.sendHeader("Cache-Control", "no-store"); localServer.send(200, "text/html", page); });
   localServer.on("/status", HTTP_GET, handleLocalStatus);
   localServer.on("/prepare", HTTP_POST, []() {
     const String radioMessage = reportIdentityMessage(localServer.arg("reporter_name"), localServer.arg("message"));
@@ -909,6 +906,7 @@ void startCaptivePortal() {
   localServer.on("/success.txt", HTTP_ANY, redirectToDashboard);
   localServer.onNotFound(redirectToDashboard);
   localServer.begin();
+  Serial.println("[PORTAL] portal-browser-20261202; Open Browser and manual link ready.");
 }
 
 String normalizedType(String type) {

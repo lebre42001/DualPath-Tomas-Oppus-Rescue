@@ -1,8 +1,8 @@
 # Arduino LoRa Hardware Integration
 
-**Multiple phones per node:** [WIFI_CLIENTS.md](WIFI_CLIENTS.md) covers the
-`wifi-multiclient-20261201` eight-device Wi-Fi configuration, Android connection
-steps, diagnostics, required board uploads and physical acceptance tests.
+**Node Wi-Fi and dashboard:** [WIFI_CLIENTS.md](WIFI_CLIENTS.md) covers the
+eight-device Wi-Fi configuration, phone compatibility, automatic portal
+detection, Open Browser/Copy link, required board uploads and physical tests.
 
 **Remote node restart:** [REMOTE_RESTART.md](REMOTE_RESTART.md) explains the
 admin LoRa Mesh Restart action, capability checks, signed targeted commands,

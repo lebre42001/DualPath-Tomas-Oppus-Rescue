@@ -36,6 +36,7 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include "local_wifi.h"
+#include "portal_browser.h"
 #include <Preferences.h>
 #include <SPI.h>
 #include <LoRa.h>
@@ -234,7 +235,6 @@ const char LOCAL_DASHBOARD[] PROGMEM = R"rawliteral(
 <style>
 body{font-family:Arial,sans-serif;margin:0;background:#f4f7f5;color:#14251a}
 header{background:#116530;color:white;padding:18px;text-align:center}
-header .open-browser{display:inline-block;margin-top:10px;padding:9px 16px;border:1px solid #fff;border-radius:9px;color:#fff;text-decoration:none;font-size:14px;font-weight:bold}
 main{max-width:520px;margin:auto;padding:14px}
 .card{background:white;padding:15px;margin-bottom:12px;border-radius:14px;box-shadow:0 2px 8px #0001}
 .label{font-size:13px;color:#647168}.value{font-size:19px;font-weight:bold;margin:4px 0 11px}
@@ -246,7 +246,7 @@ textarea{min-height:80px}button{background:#116530;color:white;border:0;font-wei
 </style>
 </head>
 <body>
-<header><h2>LoRa Emergency System</h2><div id="node">Connected Node</div><a class="open-browser" href="http://192.168.4.1/" target="_blank" rel="noopener">Open Browser</a></header>
+<header><h2>LoRa Emergency System</h2><div id="node">Connected Node</div><!--NODE_BROWSER--></header>
 <main>
 <div class="card">
   <div class="label">LoRa Network</div><div id="network" class="value">Searching...</div>
@@ -1244,9 +1244,7 @@ void startLocalWiFi() {
 }
 
 void redirectToLocalDashboard() {
-  localServer.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
-  localServer.sendHeader("Cache-Control", "no-store");
-  localServer.send(302, "text/plain", "Open this node's emergency dashboard in your browser.");
+  AksyResPortal::redirectToDashboard(localServer);
 }
 
 // =====================================================
@@ -1384,6 +1382,7 @@ void setup() {
 
   localServer.on("/", HTTP_GET, []() {
     String page = FPSTR(LOCAL_DASHBOARD);
+    AksyResPortal::addBrowserPanel(page);
     page.replace("</body>", String(FPSTR(REPORT_RESPONSES_SCRIPT)) + String(FPSTR(REPORT_GUARD_SCRIPT)) + "</body>");
     localServer.sendHeader("Cache-Control", "no-store");
     localServer.send(200, "text/html", page);
@@ -1418,6 +1417,7 @@ void setup() {
   localServer.on("/success.txt", HTTP_ANY, redirectToLocalDashboard);
   localServer.onNotFound(redirectToLocalDashboard);
   localServer.begin();
+  Serial.println("[PORTAL] portal-browser-20261202; Open Browser and manual link ready.");
 
   autoRecovery.begin(recoveryPrefs, NodeRecovery::resetReason(), millis(), recoveryPrefs.begin("aksyr-recover", false));
   if (autoRecovery.automaticAllowed() && !mainWatchdog.begin()) autoRecovery.watchdogFailed();
