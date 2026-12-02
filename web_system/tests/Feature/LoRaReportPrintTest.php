@@ -81,7 +81,7 @@ class LoRaReportPrintTest extends TestCase
     public function test_lora_print_has_the_same_admin_boundary_and_rejects_online_records(): void
     {
         $report = $this->report();
-        $this->get(route('lora-reports.print', $report))->assertRedirect(route('login'));
+        $this->get(route('lora-reports.print', $report))->assertRedirect(route('admin.login'));
         foreach (['civilian', 'responder'] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role, 'is_admin' => false]))
                 ->getJson(route('lora-reports.print', $report))->assertForbidden();

@@ -208,7 +208,7 @@ class RelatedLoraReportTest extends TestCase
             'transmission_type' => 'online', 'channel' => 'Internet',
         ]);
 
-        $this->get(route('lora-reports.related', $selected))->assertRedirect(route('login'));
+        $this->get(route('lora-reports.related', $selected))->assertRedirect(route('admin.login'));
         $responder = User::factory()->create(['role' => 'responder', 'is_admin' => false]);
         $this->actingAs($responder)->get(route('lora-reports.related', $selected))->assertRedirect(route('dashboard'));
         $admin = $this->admin();

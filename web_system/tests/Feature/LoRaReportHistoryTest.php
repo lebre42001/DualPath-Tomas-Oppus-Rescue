@@ -164,7 +164,7 @@ class LoRaReportHistoryTest extends TestCase
 
     public function test_civilians_and_guests_cannot_open_node_report_history(): void
     {
-        $this->get(route('lora-reports.index'))->assertRedirect(route('login'));
+        $this->get(route('lora-reports.index'))->assertRedirect(route('admin.login'));
         $civilian = User::factory()->create(['role' => 'civilian', 'is_admin' => false]);
         $this->actingAs($civilian)->get(route('lora-reports.index'))->assertRedirect(route('dashboard'));
     }

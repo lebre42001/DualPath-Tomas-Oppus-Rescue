@@ -2,6 +2,7 @@ import { onDomReady } from './dom-ready';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { initializeIncomingReports, receiveIncomingReport } from './incoming-reports';
+import { maybeShowBrowserNotification } from './report-notifications';
 
 const severityColors = {
     Minor: '#1f9d68',
@@ -902,39 +903,6 @@ function renderToast(message, report) {
     toast.innerHTML = `<strong>${escapeHtml(report.incident_type ?? 'Live Incident')}</strong><div>${escapeHtml(message)}</div>`;
     stack.prepend(toast);
     window.setTimeout(() => toast.remove(), 5000);
-}
-
-async function maybeShowBrowserNotification(message, report) {
-    // Notification delivery is optional and must never interrupt live incident updates.
-    try {
-        if (!('Notification' in window) || Notification.permission !== 'granted') {
-            return;
-        }
-
-        const title = report.incident_type ?? 'New Incident';
-        const options = {
-            body: message,
-            tag: `incident-${report.id ?? Date.now()}`,
-        };
-
-        try {
-            if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
-                // Unlike serviceWorker.ready, this does not wait for a worker to be installed.
-                const registration = await navigator.serviceWorker.getRegistration();
-                if (registration && typeof registration.showNotification === 'function') {
-                    await registration.showNotification(title, options);
-                    return;
-                }
-            }
-        } catch (_) {
-            // A missing/inactive worker or denied delivery can still use the desktop fallback.
-        }
-
-        // Mobile browsers may expose Notification but reject its constructor.
-        new Notification(title, options);
-    } catch (_) {
-        // Keep in-page alerts, reports, maps and counters working when notifications fail.
-    }
 }
 
 function upsertMarker(state, point) {
